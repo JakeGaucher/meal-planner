@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meal Planner</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fffef9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#20201d" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Meal Planner">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/jost-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="update" class="banner" hidden><span>A new version is ready.</span><button id="reload">Reload</button></div>
+
+<main id="loading" class="center"><p>Opening your lists…</p></main>
+
+<main id="message" class="center" hidden><h1 id="message-title"></h1><p id="message-text"></p><button id="message-action" class="primary" hidden></button></main>
+
+<main id="signin" class="center" hidden>
+  <h1>Meal Planner</h1>
+  <p>Sign in once on this phone. It stays signed in.</p>
+  <form id="signin-form">
+    <label for="email">Email</label><input id="email" type="email" autocomplete="username" autocapitalize="none" required>
+    <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+    <p id="signin-error" class="error" role="alert" hidden></p>
+    <button class="primary" id="signin-go">Sign in</button>
+    <button type="button" class="plain" id="forgot">Forgot password</button>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <section id="home" aria-label="Stores">
+    <header class="top"><h1>Groceries</h1><span id="sync" role="status"></span>
+      <button id="open-settings" class="icon" aria-label="Settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg></button></header>
+    <div class="scroll"><div id="stores"></div><button id="open-paste" class="plain">Paste a whole list</button></div>
+    <div id="ask" hidden></div>
+    <form class="add" id="add-home"><label for="add-home-text" class="sr">Add an item</label>
+      <input id="add-home-text" placeholder="Add an item" autocomplete="off" autocapitalize="sentences" enterkeyhint="done">
+      <button class="icon" aria-label="Add"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg></button></form>
+  </section>
+  <section id="shop" aria-labelledby="shop-name">
+    <header class="top"><button id="back" class="icon" aria-label="All stores"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4l-6 6 6 6"/></svg></button><h1 id="shop-name"></h1><span id="shop-left"></span></header>
+    <div class="scroll" id="shop-scroll"><div id="list"></div></div>
+    <form class="add" id="add-shop"><label for="add-shop-text" class="sr">Add an item to this store</label>
+      <input id="add-shop-text" placeholder="Add an item" autocomplete="off" autocapitalize="sentences" enterkeyhint="done">
+      <button class="icon" aria-label="Add"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg></button></form>
+  </section>
+  <div id="suggest" hidden></div>
+</div>
+
+<dialog id="edit" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <h2 id="edit-title">Edit item</h2>
+    <label for="edit-name">Item</label><input id="edit-name" autocomplete="off" required>
+    <label for="edit-amount">Amount (optional)</label><input id="edit-amount" autocomplete="off">
+    <label for="edit-note">Note (optional)</label><input id="edit-note" autocomplete="off">
+    <fieldset><legend>Stores</legend><p class="hint">Pick more than one if either store will do. Remembered for next time.</p><div id="edit-stores" class="chips"></div></fieldset>
+    <label for="edit-section">Section</label><select id="edit-section"></select>
+    <p id="edit-error" class="error" role="alert" hidden></p>
+    <div class="actions"><button type="button" id="edit-remove" class="danger">Remove</button><button type="button" id="edit-cancel">Cancel</button><button class="primary">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="paste" aria-labelledby="paste-title">
+  <form id="paste-form">
+    <h2 id="paste-title">Paste a list</h2>
+    <p class="hint">One item per line. A line with only a store name, like “Costco”, puts the items below it on that store’s list.</p>
+    <label for="paste-text" class="sr">Your list</label><textarea id="paste-text" rows="5" placeholder="Paste from Notes here"></textarea>
+    <div id="paste-preview"></div>
+    <div class="actions"><button type="button" id="paste-cancel">Cancel</button><button class="primary" id="paste-go" disabled>Add items</button></div>
+  </form>
+</dialog>
+
+<dialog id="settings" aria-labelledby="settings-title">
+  <div class="title"><h2 id="settings-title">Settings</h2><button id="settings-close" class="primary">Done</button></div>
+  <h3>Stores</h3>
+  <div id="store-list"></div>
+  <form id="store-add"><label for="store-name" class="sr">New store</label><input id="store-name" placeholder="New store" autocomplete="off"><button>Add store</button></form>
+  <p id="store-error" class="error" role="alert" hidden></p>
+  <h3>Backup</h3>
+  <p id="backup-age" class="hint"></p>
+  <button id="export">Export everything</button>
+  <h3>Account</h3>
+  <p class="hint">Signed in as <span id="who"></span></p>
+  <button id="signout">Sign out on this phone</button>
+  <p id="signout-error" class="error" role="alert" hidden></p>
+  <p class="hint" id="version"></p>
+</dialog>
+
+<div id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo">Undo</button></div>
+<script src="core.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

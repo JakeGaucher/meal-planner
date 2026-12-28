@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only the account IDs listed here can read or change anything.
+    // Replace both placeholders in the Firebase console. To add a person, add their ID.
+    function allowed() {
+      return request.auth != null && request.auth.uid in ['FIRST_USER_ID', 'SECOND_USER_ID'];
+    }
+    match /households/home { allow read, write: if allowed(); }
+    match /households/home/{collection}/{id} {
+      allow read, write: if allowed() && collection in ['stores', 'ingredients', 'items'];
+    }
+    // Every other path is refused by default.
+  }
+}
