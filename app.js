@@ -1,5 +1,5 @@
 import * as Data from './data.js';
-const Core = window.Core, VERSION = '0.1.1';
+const Core = window.Core, VERSION = '0.1.2';
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
