@@ -39,8 +39,14 @@
 
 <div id="app" hidden>
   <section id="home">
-    <header class="top"><nav id="tabs" aria-label="Sections"><button type="button" data-tab="recipes"><span>Recipes</span></button><button type="button" data-tab="groceries"><span>Groceries</span></button></nav><em id="sync" role="status"></em>
+    <header class="top"><nav id="tabs" aria-label="Sections"><button type="button" data-tab="week"><span>Week</span></button><button type="button" data-tab="recipes"><span>Recipes</span></button><button type="button" data-tab="groceries"><span>Groceries</span></button></nav>
       <button id="open-settings" class="icon" aria-label="Settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg></button></header>
+    <em id="sync" role="status" hidden></em>
+    <div id="week" class="panel" hidden>
+      <div class="scroll" id="week-setup" hidden><div class="empty"><p>One step left: the week needs the new database rules.</p><p>In Firebase, open Firestore, then Rules, and add 'recipes' and 'meals' to the list of names. SETUP.md has the exact line.</p><button type="button" id="week-retry">Try again</button></div></div>
+      <div class="scroll" id="week-main" hidden><div id="week-days"></div></div>
+      <div class="foot" id="week-foot" hidden><button type="button" id="make-list"></button></div>
+    </div>
     <div id="groceries" class="panel">
     <div class="scroll"><div id="stores"></div><button id="open-paste" class="plain">Paste a whole list</button></div>
     <div id="ask" hidden></div>
@@ -57,7 +63,7 @@
   <section id="recipe" class="page" aria-labelledby="recipe-title">
     <header class="top"><button id="recipe-back" class="icon" aria-label="All recipes"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4l-6 6 6 6"/></svg></button><h1 id="recipe-title"></h1><button id="recipe-edit" class="plain">Edit</button></header>
     <div class="scroll" id="recipe-scroll"><div id="recipe-body"></div></div>
-    <div class="foot"><button type="button" id="recipe-vary">Save a variation</button></div>
+    <div class="foot"><button type="button" id="recipe-vary">Save a variation</button><button type="button" class="primary" id="recipe-plan">Plan it</button></div>
   </section>
   <section id="shop" class="page" aria-labelledby="shop-name">
     <header class="top"><button id="back" class="icon" aria-label="All stores"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4l-6 6 6 6"/></svg></button><h1 id="shop-name"></h1><span id="shop-left"></span></header>
@@ -99,6 +105,8 @@
   </form>
 </dialog>
 
+<dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+
 <dialog id="paste" aria-labelledby="paste-title">
   <form id="paste-form">
     <h2 id="paste-title">Paste a list</h2>
@@ -129,6 +137,7 @@
 <script src="core.js"></script>
 <script src="vendor/parse-ingredient.js"></script>
 <script src="reader.js"></script>
+<script src="plan.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

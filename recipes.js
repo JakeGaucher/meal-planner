@@ -2,7 +2,7 @@
 const Core = window.Core, Reader = window.Reader;
 const DRAFT = 'recipe-draft';
 
-export function setupRecipes({ $, el, icon, plural, commit, toast, error, getState, getUser, slide, swipeAway }) {
+export function setupRecipes({ $, el, icon, plural, commit, toast, error, getState, getUser, slide, swipeAway, plan }) {
   let open = null, ed = null, gone = 0; // open: the recipe on screen. ed: what the editor holds.
   const recipeOf = id => (getState().recipes || []).find(r => r.id === id);
   const table = () => Reader.nameTable(getState().ingredients);
@@ -54,6 +54,7 @@ export function setupRecipes({ $, el, icon, plural, commit, toast, error, getSta
   function close() { open = null; $('recipe').inert = true; $('home').inert = false; slide('recipe', 1, true); remember(); }
   $('recipe-back').onclick = close; swipeAway('recipe', close);
   $('recipe-edit').onclick = () => edit(fromRecipe(recipeOf(open)));
+  $('recipe-plan').onclick = () => plan(recipeOf(open));
   $('recipe-vary').onclick = () => { const r = recipeOf(open); edit({ ...fromRecipe(r, true), id: null, of: r.of || r.id, version: '' }); };
 
   /* ---------- editor ---------- */
@@ -153,5 +154,5 @@ export function setupRecipes({ $, el, icon, plural, commit, toast, error, getSta
     try { const was = JSON.parse(localStorage.getItem('recipe')); if (was && Date.now() - was.at < 72e5 && recipeOf(was.id)) show(was.id, false); } catch {}
     try { const draft = JSON.parse(localStorage.getItem(DRAFT)); if (draft) edit(draft); } catch { forget(); }
   }
-  return { render, restore, close, isOpen: () => !!open };
+  return { render, restore, show };
 }

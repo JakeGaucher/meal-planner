@@ -158,7 +158,7 @@ t('removing an original keeps its variations', () => {
   let s = book(); [['a', null], ['b', 'a'], ['c', 'a']].forEach(([id, of], i) => { s = withRecipe(s, id, { of, version: id }, { now: NOW + i }); });
   s = C.applyOps(s, C.removeRecipe(s, 'a')); eq(s.recipes.map(r => [r.id, r.of]), [['b', null], ['c', 'b']]); eq(C.removeRecipe(s, 'c').length, 1);
 });
-t('the export holds recipes, and works before they are switched on', () => { eq(C.exportData(withRecipe(book(), 'a'), NOW).recipes.length, 1); eq(C.exportData({ ...seeded(), recipes: 'denied' }, NOW).recipes, []); add({ ...seeded(), recipes: 'denied' }, 'Milk'); });
+t('the export holds recipes, and works before they are switched on', () => { eq(C.exportData(withRecipe(book(), 'a'), NOW).recipes.length, 1); eq(C.exportData({ ...seeded(), recipes: 'denied' }, NOW).recipes, []); eq(C.exportData({ ...seeded(), meals: [{ id: 'm' }] }, NOW).meals.length, 1); add({ ...seeded(), recipes: 'denied' }, 'Milk'); });
 t('recipes hold no undefined values and inputs are not changed', () => { const s = freeze(book()), r = C.saveRecipe(s, 'a', recipe({ ingredients: [{ name: 'Zorp' }] }), opts); eq(JSON.parse(JSON.stringify(r.ops)).map(o => o.data), r.ops.map(o => o.data)); });
 
 console.log(`${n - bad} of ${n} passed`); process.exit(bad ? 1 : 0);

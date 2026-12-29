@@ -1,6 +1,7 @@
 import * as Data from './data.js';
 import { setupRecipes } from './recipes.js';
-const Core = window.Core, VERSION = '0.2.0';
+import { setupWeek } from './week.js';
+const Core = window.Core, Plan = window.Plan, VERSION = '0.3.0';
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -47,14 +48,15 @@ function render() {
   // Just after a tick, wait so the highlighter can finish before the item moves down.
   if (now < hold) { clearTimeout(holdTimer); holdTimer = setTimeout(render, hold - now + 10); return; }
   const v = Core.view(state, shop || 'all', now), focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
-  $('sync').textContent = status || (tab !== 'groceries' ? '' : v.counts.all ? `${v.counts.all} to get` : 'Nothing to get');
+  // Off the groceries, only being offline is worth a line that moves the page.
+  $('sync').textContent = tab === 'groceries' ? status || (v.counts.all ? `${v.counts.all} to get` : 'Nothing to get') : status === 'Offline' ? status : ''; $('sync').hidden = !$('sync').textContent;
   $('stores').replaceChildren(...[...v.stores, ...(v.counts.none ? [{ id: 'none', name: NO_STORE }] : [])].map(s => {
     const names = itemsIn(s.id, now).map(i => i.name).join(', ');
     return el('button', { type: 'button', className: 'store-row', 'data-store': s.id, 'data-key': 's' + s.id }, el('b', {}, s.name), el('em', {}, String(v.counts[s.id] || '')), el('small', {}, names || 'Nothing to get'));
   }));
   if (shop && shop !== 'none' && !v.stores.some(s => s.id === shop)) closeShop();
   if (shop) renderShop(v);
-  recipes.render();
+  recipes.render(); week.render();
   if (focus) { const f = [...document.querySelectorAll('#app [data-key]')].find(b => b.dataset.key === focus); if (f) f.focus({ preventScroll: true }); }
   if ($('settings').open) renderSettings();
 }
@@ -62,7 +64,7 @@ function renderShop(v) {
   const store = v.stores.find(s => s.id === shop), left = v.counts[shop] || 0;
   $('shop-name').textContent = store ? store.name : NO_STORE; $('shop-left').textContent = status || (left ? `${left} to get` : 'All done');
   const row = i => {
-    const extra = [i.note, v.otherStores(i).length ? 'or ' + v.otherStores(i).join(', ') : ''].filter(Boolean).join(' · ');
+    const extra = [i.note, v.otherStores(i).length ? 'or ' + v.otherStores(i).join(', ') : '', i.staple === 'out' ? 'you ran out' : i.staple === 'low' ? 'running low' : '', Plan.mealsFor(i).join(', ')].filter(Boolean).join(' · ');
     return el('div', { className: 'row' + (i.bought ? ' on' : '') },
       el('button', { type: 'button', className: 'tick', role: 'checkbox', 'aria-checked': String(!!i.bought), 'data-tick': i.id, 'data-key': 't' + i.id },
         el('span', {}, i.name, i.amount ? el('i', {}, i.amount) : null), extra ? el('small', {}, extra) : null),
@@ -90,7 +92,7 @@ let tab = 'groceries';
 function openTab(name) {
   tab = name; hideSuggest(); clearAsk();
   for (const b of $('tabs').children) b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
-  for (const id of ['recipes', 'groceries']) $(id).hidden = id !== name;
+  for (const id of ['week', 'recipes', 'groceries']) $(id).hidden = id !== name;
   try { localStorage.setItem('tab', name); } catch {}
   render();
 }
@@ -139,8 +141,9 @@ function swipeAway(id, close) {
   page.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 }
 swipeAway('shop', closeShop);
-const recipes = setupRecipes({ $, el, icon, plural, commit, toast, error, getState: () => state, getUser: () => user, slide, swipeAway });
-$('recipes-retry').onclick = () => location.reload();
+const recipes = setupRecipes({ $, el, icon, plural, commit, toast, error, getState: () => state, getUser: () => user, slide, swipeAway, plan: r => week.planRecipe(r) });
+const week = setupWeek({ $, el, icon, plural, commit, toast, getState: () => state, getUser: () => user, openRecipe: id => recipes.show(id), openTab, noStore: NO_STORE });
+for (const id of ['recipes-retry', 'week-retry']) $(id).onclick = () => location.reload();
 
 // Keep the add box above the iPhone keyboard, which covers the page without resizing it.
 if (window.visualViewport) {
@@ -295,7 +298,7 @@ function onData({ state: next, pending, fromCache }) {
   if (!state.home && fromCache && !state.stores.length) return; // first run on this phone: wait for the server
   if ($('app').hidden) {
     show('app'); for (const id of ['shop', 'recipe']) { slide(id, 1, false); $(id).inert = true; }
-    try { openTab(localStorage.getItem('tab') === 'recipes' ? 'recipes' : 'groceries'); } catch { openTab('groceries'); }
+    let was = ''; try { was = localStorage.getItem('tab'); } catch {} openTab(['week', 'recipes'].includes(was) ? was : 'groceries');
     // iOS may close the app mid-shop, so go back to the store that was open within the last two hours.
     try { const was = JSON.parse(localStorage.getItem('shop')); if (was && Date.now() - was.at < 72e5 && (was.shop === 'none' || Core.liveStores(state.stores).some(x => x.id === was.shop))) openShop(was.shop, false); } catch {}
   }

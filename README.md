@@ -1,13 +1,14 @@
 # Meal Planner
 
-A shared grocery list and recipe book for two people, installed on iPhones as a web app. Weekly meal planning comes in a later version.
+A shared weekly meal plan, recipe book and grocery list for two people, installed on iPhones as a web app.
 Lists and recipes live in Firebase and are never stored in this repository. First-time steps are in [SETUP.md](SETUP.md).
 
 | File | What it does |
 | --- | --- |
 | `core.js` | List logic: reading typed lines, stores, merging, editing. No screen or database code |
 | `reader.js` | Turns pasted recipe text into ingredients and steps, and tidies ingredient names |
-| `app.js`, `recipes.js`, `index.html`, `app.css` | The screens |
+| `plan.js` | The week: days, what the meals need, and building the lists from it |
+| `app.js`, `recipes.js`, `week.js`, `index.html`, `app.css` | The screens |
 | `data.js` | The only file that talks to Firebase |
 | `config.js` | Which Firebase project to use |
 | `firestore.rules` | Who can read and change the data |

@@ -3,8 +3,9 @@ import http.server, os, re, sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 # Served from the parent folder, so the app sits in a subfolder as it does on GitHub Pages.
 BASE = os.path.dirname(os.path.abspath(ROOT))
+PROJECT = os.environ.get("PROJECT", "demo-meal")
 CONFIG = b"""export const firebaseConfig={apiKey:'demo',authDomain:'demo-meal.firebaseapp.com',projectId:'demo-meal',appId:'demo'};
-export const emulator={auth:'http://127.0.0.1:9099',host:'127.0.0.1',port:8085};"""
+export const emulator={auth:'http://127.0.0.1:9099',host:'127.0.0.1',port:8085};""".replace(b'demo-meal', PROJECT.encode())
 class H(http.server.SimpleHTTPRequestHandler):
     bump = None
     def __init__(self, *a): super().__init__(*a, directory=BASE)

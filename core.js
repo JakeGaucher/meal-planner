@@ -163,11 +163,12 @@
 
   /** Apply ops to plain state. Used by tests, by the demo, and to add many lines in one go. */
   function applyOps(state, ops) {
-    const next = Object.assign({}, state, { stores: state.stores.slice(), ingredients: state.ingredients.slice(), items: state.items.slice(), recipes: Array.isArray(state.recipes) ? state.recipes.slice() : state.recipes });
+    const next = Object.assign({}, state, { stores: state.stores.slice(), ingredients: state.ingredients.slice(), items: state.items.slice(), recipes: Array.isArray(state.recipes) ? state.recipes.slice() : state.recipes, meals: Array.isArray(state.meals) ? state.meals.slice() : state.meals });
     for (const { op, path, data, merge } of ops) {
       const [col, id] = path.split('/');
       if (col === 'home') { next.home = Object.assign({}, merge ? next.home : {}, data); continue; }
-      const list = next[col], i = list.findIndex(x => x.id === id);
+      const list = next[col]; if (!Array.isArray(list)) continue;
+      const i = list.findIndex(x => x.id === id);
       if (op === 'delete') { if (i >= 0) list.splice(i, 1); continue; }
       if (op === 'update' && i < 0) continue;
       const doc = Object.assign({}, op === 'update' || merge ? list[i] : {}, data, { id });
@@ -185,7 +186,9 @@
     return { ops, count };
   }
 
-  const setBought = (item, bought, now) => [{ op: 'update', path: 'items/' + item.id, data: { bought, boughtAt: bought ? now : null, updatedAt: now } }];
+  /** Buying a staple that was low or out means you have it again. */
+  const setBought = (item, bought, now) => [{ op: 'update', path: 'items/' + item.id, data: { bought, boughtAt: bought ? now : null, updatedAt: now } },
+    ...(item.staple ? [{ op: 'set', merge: true, path: 'ingredients/' + item.id, data: { staple: bought ? 'have' : item.staple } }] : [])];
 
   /** Edit one item. Store and section choices are remembered for next time, and a changed section teaches later guesses. */
   function editItem(state, id, f, now) {
@@ -208,7 +211,7 @@
     const target = byId(state.items, key);
     if (target && !target.bought) return { ops: [], error: 'duplicate' };
     const copy = Object.assign({}, item, fields, { ingredientId: key, updatedAt: now });
-    delete copy.id;
+    for (const k of ['id', 'plan', 'auto', 'planned', 'staple']) delete copy[k]; // renamed, so it no longer stands for what the week needed
     return { ops: [
       { op: 'delete', path: 'items/' + id },
       { op: 'set', path: 'items/' + key, data: copy },
@@ -333,7 +336,7 @@
   function exportData(state, now) {
     const sort = l => l.slice().sort((a, b) => a.id < b.id ? -1 : 1);
     return { app: 'meal-planner', schemaVersion: SCHEMA_VERSION, exportedAt: new Date(now).toISOString(),
-      home: state.home || {}, stores: sort(state.stores), ingredients: sort(state.ingredients), items: sort(state.items), recipes: sort(Array.isArray(state.recipes) ? state.recipes : []) };
+      home: state.home || {}, stores: sort(state.stores), ingredients: sort(state.ingredients), items: sort(state.items), recipes: sort(Array.isArray(state.recipes) ? state.recipes : []), meals: sort(Array.isArray(state.meals) ? state.meals : []) };
   }
 
   return { SCHEMA_VERSION, SECTIONS, BOUGHT_VISIBLE_MS, clean, capital, keyOf, parseLine, parsePaste, storeHeading, guessSection, categoriser, sectionOf, addItem, addMany, applyOps,

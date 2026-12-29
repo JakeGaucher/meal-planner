@@ -14,7 +14,7 @@ if (configured) {
   db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   if (emulator) { connectAuthEmulator(auth, emulator.auth, { disableWarnings: true }); connectFirestoreEmulator(db, emulator.host, emulator.port); }
 }
-const HOME = 'households/home', COLLECTIONS = ['stores', 'ingredients', 'items'], OPTIONAL = ['recipes'];
+const HOME = 'households/home', COLLECTIONS = ['stores', 'ingredients', 'items'], OPTIONAL = ['recipes', 'meals'];
 const pathOf = p => p === 'home' ? HOME : `${HOME}/${p}`;
 
 export const onUser = cb => onAuthStateChanged(auth, u => cb(u && { id: u.uid, email: u.email }));
@@ -22,9 +22,9 @@ export const signIn = (email, password) => signInWithEmailAndPassword(auth, emai
 export const resetPassword = email => sendPasswordResetEmail(auth, email);
 
 /** Calls onChange({state, pending, fromCache}) after every change, local or remote. Returns a stop function.
-    The groceries don't wait for the recipes: state.recipes is null until they load, or 'denied' if the published rules don't cover them yet. */
+    The groceries don't wait for the recipes: state.recipes and state.meals are null until they load, or 'denied' if the published rules don't cover them yet. */
 export function watch(onChange, onError) {
-  const state = { home: null, stores: [], ingredients: [], items: [], recipes: null }, meta = {};
+  const state = { home: null, stores: [], ingredients: [], items: [], recipes: null, meals: null }, meta = {};
   const emit = () => {
     if (!['home', ...COLLECTIONS].every(k => meta[k])) return;
     const all = Object.values(meta);
