@@ -32,11 +32,12 @@ label,legend{display:block;color:var(--dim);font-size:16px;margin:14px 0 4px;pad
 .store-row{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center;width:100%;min-height:74px;padding:12px 0;border:0;border-bottom:1px solid var(--hair);border-radius:0;text-align:left}
 .store-row b{font-weight:500;overflow:hidden;text-overflow:ellipsis}.store-row em{font-style:normal;color:var(--dim);grid-row:span 2}.store-row small{font-size:16px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #open-paste{margin-top:8px}
+.scroll h2{font-size:16px;font-weight:400;color:var(--dim);margin:18px 0 0}
 .row{display:flex;border-bottom:1px solid var(--hair)}
 .tick{flex:1;min-height:48px;padding:10px 0;border:0;border-radius:0;text-align:left;overflow-wrap:anywhere}
-.tick span{padding:1px 5px;margin-left:-5px;background:linear-gradient(var(--mark),var(--mark)) no-repeat 0 55%/0 86%;transition:background-size .28s ease-out,color .28s;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.tick span{padding:1px 5px;margin-left:-5px;background:linear-gradient(var(--mark),var(--mark)) no-repeat 0 55%/0 86%;text-decoration:line-through 1.5px transparent;transition:background-size .28s ease-out,color .28s,text-decoration-color .28s;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .tick i{font-style:normal;color:var(--dim);margin-left:8px}.tick small{display:block;font-size:16px;color:var(--dim)}
-.on .tick span{background-size:100% 86%}.on .tick span,.on .tick i{color:var(--marked)}
+.on .tick span{background-size:100% 86%;text-decoration-color:currentColor}.on .tick span,.on .tick i{color:var(--marked)}
 .more{color:var(--dim);height:auto;margin-right:-12px}
 .empty{padding:36px 0;text-align:center;color:var(--dim)}
 .add{flex:none;display:flex;align-items:center;margin:0 20px calc(env(safe-area-inset-bottom) + 6px);border-top:1px solid var(--ink)}

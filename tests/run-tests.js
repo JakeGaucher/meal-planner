@@ -65,6 +65,41 @@ t('pasted Notes list: store headings, ticks and nothing lost', () => {
 t('repeats inside one paste become one item', () => { const s = seeded(), m = C.addMany(s, C.parsePaste('milk\nMilk 2\nmilk', s.stores), { now: NOW }); eq(C.applyOps(s, m.ops).items.length, 1); eq(m.count, { added: 1, updated: 1, already: 1, empty: 0 }); });
 t('an item that contains a store name is not a heading', () => eq(C.storeHeading('Costco chicken', seeded().stores), null));
 
+t('the main word of a name decides its section', () => { for (const [a, b] of [['garlic bread', 'Bakery'], ['hot dog buns', 'Bakery'], ['butter lettuce', 'Produce'], ['almond milk', 'Dairy and eggs'], ['green beans', 'Produce'], ['black beans', 'Pantry'], ['canned tomatoes', 'Pantry'], ['dried shiitake', 'Pantry'], ['Tomatoes, frozen', 'Frozen'], ['bay leaves', 'Pantry'], ['chicken thighs', 'Meat and fish'], ['fish sauce', 'Pantry']]) eq(C.guessSection(a), b, a); });
+const pick = (s, id, section) => { const i = s.items.find(x => x.id === id); return C.applyOps(s, C.editItem(s, id, { name: i.name, amount: '', note: '', stores: i.stores, section }, NOW).ops); };
+const where = (s, name) => C.categoriser(s)(name);
+t('a changed section becomes the default for that item', () => {
+  let s = pick(add(seeded(), 'Firm tofu'), 'firm-tofu', 'Produce');
+  s = C.applyOps(s, [{ op: 'delete', path: 'items/firm-tofu' }]); s = add(s, 'firm tofu'); eq(s.items[0].section, 'Produce');
+  s = pick(s, 'firm-tofu', 'Pantry'); eq(where(s, 'Firm tofu'), 'Pantry');
+});
+t('a changed section teaches longer names, not shorter or unrelated ones', () => {
+  let s = pick(add(seeded(), 'Tofu'), 'tofu', 'Produce'); eq(where(s, 'smoked tofu'), 'Produce'); eq(where(s, 'tofu noodles'), 'Pantry'); eq(where(s, 'milk'), 'Dairy and eggs');
+  s = pick(add(seeded(), 'Oat milk'), 'oat-milk', 'Drinks'); eq(where(s, 'milk'), 'Dairy and eggs'); eq(where(s, 'rice milk'), 'Dairy and eggs');
+});
+t('two choices that agree teach the shared word, two that differ do not', () => {
+  let s = pick(pick(add(add(seeded(), 'Oat milk'), 'Soy milk'), 'oat-milk', 'Drinks'), 'soy-milk', 'Drinks'); eq(where(s, 'rice milk'), 'Drinks'); eq(where(s, 'coconut milk'), 'Pantry');
+  s = pick(s, 'soy-milk', 'Pantry'); eq(where(s, 'rice milk'), 'Dairy and eggs');
+});
+t('an unknown word is learned after one change, also for an item already saved as Other', () => {
+  let s = add(add(seeded(), 'Zorp'), 'Spicy zorp'); eq(C.view(s, 'all', NOW).sections.map(x => x.name), ['Other']);
+  s = pick(s, 'zorp', 'Frozen'); eq(C.view(s, 'all', NOW).sections.map(x => [x.name, x.items.length]), [['Frozen', 2]]);
+});
+t('choosing Other sticks, and saving without a change teaches nothing', () => {
+  let s = pick(add(seeded(), 'Milk'), 'milk', 'Other'); eq(C.view(s, 'all', NOW).sections[0].name, 'Other'); eq(where(s, 'milk'), 'Other');
+  s = add(seeded(), 'Milk'); eq(C.editItem(s, 'milk', { name: 'Milk', amount: '', note: '', stores: [], section: 'Dairy and eggs' }, NOW).ops, []);
+  s = C.applyOps(s, C.editItem(s, 'milk', { name: 'Milk', amount: '2', note: '', stores: ['costco'], section: 'Dairy and eggs' }, NOW).ops); eq(s.ingredients[0].sectionPicked, false);
+});
+t('renaming guesses the section again unless it was changed too', () => {
+  const s = add(seeded(), 'Onion'), f = { name: 'Dish soap', amount: '', note: '', stores: [], section: 'Produce' };
+  let r = C.applyOps(s, C.editItem(s, 'onion', f, NOW).ops); eq(r.items[0].section, 'Household'); eq(where(r, 'dish soap'), 'Household');
+  r = C.applyOps(s, C.editItem(s, 'onion', { ...f, section: 'Pantry' }, NOW).ops); eq(r.items[0].section, 'Pantry'); eq(where(r, 'dish soap'), 'Pantry');
+});
+t('records from before the change keep their section and get a second guess if it was Other', () => {
+  const s = { ...seeded(), ingredients: [{ id: 'tofu', name: 'Tofu', section: 'Frozen', stores: [] }, { id: 'kimchi', name: 'Kimchi', section: 'Other', stores: [] }], items: [{ id: 'kimchi', name: 'Kimchi', section: 'Other', stores: [], createdAt: 1 }] };
+  eq(where(s, 'tofu'), 'Frozen'); eq(where(s, 'smoked tofu'), 'Dairy and eggs'); eq(C.view(freeze(s), 'all', NOW).sections[0].name, 'Produce');
+});
+
 const form = o => ({ name: 'Rice', amount: '', note: '', stores: ['costco'], section: 'Pantry', ...o });
 t('edit writes only what changed', () => {
   const s = add(seeded(), 'Rice', { stores: ['costco'] });

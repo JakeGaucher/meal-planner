@@ -1,5 +1,5 @@
 import * as Data from './data.js';
-const Core = window.Core, VERSION = '0.1.2';
+const Core = window.Core, VERSION = '0.1.3';
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -64,7 +64,7 @@ function renderShop(v) {
         el('span', {}, i.name, i.amount ? el('i', {}, i.amount) : null), extra ? el('small', {}, extra) : null),
       el('button', { type: 'button', className: 'icon more', 'aria-label': `Edit ${i.name}`, 'data-edit': i.id, 'data-key': 'e' + i.id }, '⋯'));
   };
-  const rows = [...v.sections.flatMap(s => s.items), ...v.bought].map(row);
+  const rows = [...v.sections.flatMap(s => [el('h2', {}, s.name), ...s.items.map(row)]), ...(v.bought.length ? [el('h2', {}, 'Checked off'), ...v.bought.map(row)] : [])];
   $('list').replaceChildren(...(rows.length ? rows : [el('p', { className: 'empty' }, 'Nothing to get here.')]));
 }
 $('list').onclick = e => {
@@ -198,7 +198,7 @@ function openEdit(id) {
   const i = itemOf(id); if (!i) return;
   editing = id; editStores = (i.stores || []).slice(); error('edit-error');
   $('edit-name').value = i.name; $('edit-amount').value = i.amount || ''; $('edit-note').value = i.note || '';
-  $('edit-section').value = Core.SECTIONS.includes(i.section) ? i.section : 'Other';
+  $('edit-section').value = Core.sectionOf(state, i);
   drawEditStores(); $('edit').showModal(); $('edit-title').tabIndex = -1; $('edit-title').focus();
 }
 function drawEditStores() {

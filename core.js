@@ -12,17 +12,19 @@
   const SECTIONS = ['Produce', 'Meat and fish', 'Dairy and eggs', 'Bakery', 'Pantry', 'Frozen', 'Drinks', 'Household', 'Other'];
   const DEFAULT_STORES = ['Walmart', 'Superstore', 'Costco', 'Local stores', 'Asian market'];
 
-  // First guess for a new ingredient's section. The user's own choice is remembered instead.
+  // Built-in first guesses. What the user has chosen before counts for more: see categoriser.
   const SECTION_WORDS = {
-    Frozen: 'frozen,ice cream,popsicle',
-    Household: 'paper towel,toilet paper,tissue,detergent,soap,shampoo,conditioner,toothpaste,garbage bag,bin bag,foil,parchment,plastic wrap,sponge,cleaner,bleach,battery,cat food,dog food,litter,diaper,wipe',
-    Pantry: 'coconut milk,peanut butter,almond butter,tomato paste,tomato sauce,canned,black pepper,garlic powder,onion powder,chicken stock,beef stock,vegetable stock,broth,rice,pasta,noodle,flour,sugar,salt,oil,vinegar,sauce,spice,cumin,paprika,bean,lentil,chickpea,oat,cereal,honey,syrup,jam,nut,almond,cashew,walnut,peanut,seed,yeast,baking,chocolate,chip,cracker,ketchup,mustard,mayo,mayonnaise,stock,curry,miso,ancho,quinoa,couscous,snack',
-    Drinks: 'coffee,tea,juice,beer,wine,soda,pop,sparkling water,kombucha',
-    'Meat and fish': 'chicken,beef,pork,turkey,lamb,bacon,sausage,ham,mince,steak,salmon,tuna,shrimp,prawn,fish,cod,crab',
-    'Dairy and eggs': 'milk,cheese,butter,yogurt,yoghurt,cream,egg,cheddar,mozzarella,parmesan,feta,tofu',
-    Bakery: 'bread,bun,bagel,tortilla,pita,naan,baguette,croissant,muffin,roll',
-    Produce: 'onion,garlic,ginger,potato,carrot,celery,tomato,lettuce,spinach,kale,cabbage,bok choy,broccoli,cauliflower,cucumber,zucchini,squash,pepper,chili,mushroom,avocado,lemon,lime,orange,apple,banana,grape,berry,strawberry,blueberry,raspberry,mango,pear,peach,melon,pineapple,herb,cilantro,parsley,basil,mint,thyme,rosemary,dill,scallion,leek,corn,pea,asparagus,eggplant,beet,radish,salad,fruit,sprout,daikon'
+    Frozen: 'ice cream,popsicle,puff pastry,edamame,gelato,sorbet',
+    Household: 'paper towel,toilet paper,tissue,napkin,detergent,soap,shampoo,conditioner,toothpaste,toothbrush,floss,deodorant,razor,sunscreen,lotion,garbage bag,trash bag,bin bag,freezer bag,ziploc,foil,parchment,parchment paper,plastic wrap,sponge,cleaner,bleach,battery,light bulb,candle,cat food,dog food,litter,diaper,wipe',
+    Pantry: 'coconut milk,condensed milk,coconut cream,peanut butter,almond butter,nut butter,tomato paste,tomato sauce,black pepper,white pepper,peppercorn,garlic powder,onion powder,chili powder,chili flake,chili crisp,chili oil,baking powder,baking soda,cream of tartar,bay leaf,bay leave,stock,broth,bouillon,soup,rice,pasta,spaghetti,penne,macaroni,lasagna,noodle,ramen,udon,soba,vermicelli,flour,cornstarch,starch,sugar,salt,oil,vinegar,sauce,salsa,dressing,spice,seasoning,cumin,paprika,cinnamon,nutmeg,turmeric,oregano,cayenne,vanilla,extract,bean,lentil,chickpea,oat,oatmeal,cereal,granola,honey,syrup,jam,jelly,nut,almond,cashew,walnut,pecan,pistachio,peanut,chestnut,seed,raisin,yeast,chocolate,cocoa,chip,cracker,cookie,popcorn,pretzel,ketchup,mustard,mayo,mayonnaise,relish,pickle,olive,caper,curry,miso,gochujang,gochugaru,sriracha,sambal,harissa,tahini,mirin,dashi,kombu,nori,wakame,seaweed,furikake,panko,breadcrumb,quinoa,couscous,barley,bulgur,polenta,cornmeal,powder,snack,jerky',
+    Drinks: 'coffee,tea,juice,beer,ale,wine,sake,soju,cider,vodka,gin,rum,whisky,whiskey,tequila,soda,pop,cola,lemonade,water,kombucha',
+    'Meat and fish': 'chicken,beef,pork,turkey,lamb,duck,veal,bacon,sausage,chorizo,salami,prosciutto,pepperoni,ham,mince,steak,rib,brisket,burger,hot dog,meatball,salmon,tuna,halibut,tilapia,trout,shrimp,prawn,scallop,mussel,clam,fish,cod,crab,lobster,squid',
+    'Dairy and eggs': 'milk,cheese,butter,ghee,margarine,yogurt,yoghurt,kefir,cream,egg,cheddar,mozzarella,parmesan,feta,ricotta,brie,gouda,halloumi,paneer,tofu',
+    Bakery: 'bread,bun,bagel,tortilla,pita,naan,baguette,sourdough,croissant,muffin,roll,cake,donut,wrap',
+    Produce: 'green bean,bean sprout,sweet potato,bell pepper,onion,shallot,garlic,ginger,lemongrass,potato,yam,carrot,celery,tomato,lettuce,arugula,spinach,kale,chard,cabbage,bok choy,gai lan,choy,broccoli,cauliflower,cucumber,zucchini,squash,pumpkin,pepper,chili,jalapeno,mushroom,shiitake,enoki,avocado,lemon,lime,orange,grapefruit,apple,banana,grape,berry,strawberry,blueberry,raspberry,blackberry,cranberry,cherry,mango,papaya,pear,peach,plum,nectarine,apricot,kiwi,melon,watermelon,cantaloupe,pineapple,pomegranate,herb,cilantro,coriander,parsley,basil,mint,thyme,rosemary,sage,dill,chive,scallion,leek,corn,pea,asparagus,artichoke,eggplant,okra,beet,turnip,parsnip,fennel,radish,salad,fruit,vegetable,sprout,daikon,kimchi'
   };
+  // These settle it wherever they appear: "frozen peas", "tomatoes, canned", "dried shiitake".
+  const SECTION_MARKS = { frozen: 'Frozen', canned: 'Pantry', dried: 'Pantry' };
 
   const FRACTIONS = '½¼¾⅓⅔⅛';
   const NUM = `(?:\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:[.,]\\d+)?\\s*[${FRACTIONS}]?|[${FRACTIONS}])`;
@@ -70,11 +72,42 @@
     return { name, amount, done };
   }
 
-  function guessSection(name) {
-    const text = ' ' + keyOf(name).split('-').map(singular).join(' ') + ' ';
-    for (const s of Object.keys(SECTION_WORDS))
-      if (SECTION_WORDS[s].split(',').some(w => text.includes(' ' + w + ' '))) return s;
-    return 'Other';
+  const wordsOf = name => keyOf(name).split('-').map(singular);
+  const PHRASES = Object.entries(SECTION_WORDS).flatMap(([section, words]) => words.split(',').map(w => ({ words: w.split(' ').map(singular), section })));
+  /** 0 = not in the name. The main word of a name is usually last ("garlic bread"), so a match there beats any other, then longer beats shorter. */
+  function matchScore(words, phrase) {
+    const n = phrase.length, last = words.length - n;
+    for (let i = last; i >= 0; i--) if (phrase.every((w, k) => words[i + k] === w)) return (i === last ? 100 : 0) + n;
+    return 0;
+  }
+  function guessSection(name, learned = []) {
+    const words = wordsOf(name);
+    let best = 0, section = 'Other';
+    // Learned phrases come first, so they win a tie with a built-in one.
+    for (const p of [...learned, ...PHRASES]) { const score = matchScore(words, p.words); if (score > best) { best = score; section = p.section; } }
+    const mark = words.find(w => Object.hasOwn(SECTION_MARKS, w));
+    return mark && !learned.some(p => p.words.includes(mark) && matchScore(words, p.words) === best) ? SECTION_MARKS[mark] : section;
+  }
+
+  // Records from before v0.1.3 don't say whether the user picked the section, so they keep it but teach nothing.
+  const keepsSection = g => SECTIONS.includes(g.section) && (g.sectionPicked === true || (g.sectionPicked === undefined && g.section !== 'Other'));
+
+  /** Returns name -> section: the user's own choice for that item, else a guess that learns from their choices for similar items. */
+  function categoriser(state) {
+    const known = new Map(state.ingredients.map(g => [g.id, g])), learned = [], ends = new Map();
+    for (const g of state.ingredients) {
+      if (g.sectionPicked !== true || !SECTIONS.includes(g.section)) continue;
+      const words = wordsOf(g.name), end = words[words.length - 1];
+      learned.push({ words, section: g.section });
+      if (words.length > 1) ends.set(end, [...(ends.get(end) || []), g.section]);
+    }
+    // Two choices that agree teach the shared last word: "oat milk" and "soy milk" say where "rice milk" goes.
+    for (const [end, picks] of ends) if (picks.length > 1 && new Set(picks).size === 1 && !learned.some(p => p.words.length === 1 && p.words[0] === end)) learned.push({ words: [end], section: picks[0] });
+    return name => { const g = known.get(keyOf(name)); return g && keepsSection(g) ? g.section : guessSection(name, learned); };
+  }
+  /** The section an item shows under. An item saved as Other is guessed again, in case the app has learned since. */
+  function sectionOf(state, item, categorise = categoriser(state)) {
+    return SECTIONS.includes(item.section) && item.section !== 'Other' ? item.section : categorise(item.name);
   }
 
   const liveStores = stores => stores.filter(s => !s.archived).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
@@ -119,8 +152,8 @@
       return { ops, id, name: open.name, status: ops.length ? 'updated' : 'already' };
     }
     const label = known ? known.name : capital(name);
-    const section = (known && known.section) || guessSection(name);
-    if (!known) ops.push({ op: 'set', path: 'ingredients/' + id, data: { name: label, aliases: [], stores, section, createdAt: now } });
+    const section = categoriser(state)(label);
+    if (!known) ops.push({ op: 'set', path: 'ingredients/' + id, data: { name: label, aliases: [], stores, section, sectionPicked: false, createdAt: now } });
     else if (!usual.length && stores.length) ops.push({ op: 'set', merge: true, path: 'ingredients/' + id, data: { stores } });
     ops.push({ op: 'set', path: 'items/' + id, data: {
       name: label, ingredientId: id, amount, note: '', section, stores: stores.length ? stores : usual,
@@ -154,16 +187,19 @@
 
   const setBought = (item, bought, now) => [{ op: 'update', path: 'items/' + item.id, data: { bought, boughtAt: bought ? now : null, updatedAt: now } }];
 
-  /** Edit one item. Store and section choices are remembered for next time. */
+  /** Edit one item. Store and section choices are remembered for next time, and a changed section teaches later guesses. */
   function editItem(state, id, f, now) {
     const item = byId(state.items, id), name = clean(f.name), key = keyOf(name);
     if (!item) return { ops: [], error: 'gone' };
     if (!key) return { ops: [], error: 'empty' };
     const fields = { name: capital(name), amount: clean(f.amount), note: clean(f.note), stores: f.stores, section: f.section };
-    const memory = { name: fields.name, stores: f.stores, section: f.section };
+    const picked = f.section !== sectionOf(state, item);
+    if (!picked) fields.section = key === id ? item.section : categoriser(state)(name); // a renamed item is guessed again
+    const memory = Object.assign({ name: fields.name, stores: f.stores }, picked ? { section: f.section, sectionPicked: true } : {});
     if (key === id) {
       const data = {};
       for (const k in fields) if (JSON.stringify(fields[k]) !== JSON.stringify(item[k])) data[k] = fields[k];
+      if (picked) data.section = f.section;
       if (!Object.keys(data).length) return { ops: [] };
       const ops = [{ op: 'update', path: 'items/' + id, data: Object.assign(data, { updatedAt: now }) }];
       if ('stores' in data || 'section' in data || 'name' in data) ops.push({ op: 'set', merge: true, path: 'ingredients/' + id, data: memory });
@@ -176,7 +212,7 @@
     return { ops: [
       { op: 'delete', path: 'items/' + id },
       { op: 'set', path: 'items/' + key, data: copy },
-      { op: 'set', merge: true, path: 'ingredients/' + key, data: byId(state.ingredients, key) ? memory : Object.assign({ aliases: [], createdAt: now }, memory) }] };
+      { op: 'set', merge: true, path: 'ingredients/' + key, data: byId(state.ingredients, key) ? memory : Object.assign({ aliases: [], section: fields.section, sectionPicked: false, createdAt: now }, memory) }] };
   }
 
   /** What one screen shows. storeId: a store id, 'all', or 'none' for items with no store. */
@@ -187,8 +223,8 @@
     const open = state.items.filter(i => !i.bought), shown = open.filter(here);
     const counts = { all: open.length, none: open.filter(i => !storesOf(i).length).length };
     for (const id of live.keys()) counts[id] = open.filter(i => storesOf(i).includes(id)).length;
-    const sectionOf = i => SECTIONS.includes(i.section) ? i.section : 'Other';
-    const sections = SECTIONS.map(name => ({ name, items: shown.filter(i => sectionOf(i) === name)
+    const categorise = categoriser(state), places = new Map(shown.map(i => [i, sectionOf(state, i, categorise)]));
+    const sections = SECTIONS.map(name => ({ name, items: shown.filter(i => places.get(i) === name)
       .sort((a, b) => a.createdAt - b.createdAt || a.name.localeCompare(b.name)) })).filter(s => s.items.length);
     const bought = state.items.filter(i => i.bought && here(i) && now - (i.boughtAt || 0) < BOUGHT_VISIBLE_MS).sort((a, b) => b.boughtAt - a.boughtAt);
     return { sections, bought, counts, stores: [...live.values()],
@@ -245,6 +281,6 @@
       home: state.home || {}, stores: sort(state.stores), ingredients: sort(state.ingredients), items: sort(state.items) };
   }
 
-  return { SCHEMA_VERSION, SECTIONS, BOUGHT_VISIBLE_MS, keyOf, parseLine, parsePaste, storeHeading, guessSection, addItem, addMany, applyOps,
+  return { SCHEMA_VERSION, SECTIONS, BOUGHT_VISIBLE_MS, keyOf, parseLine, parsePaste, storeHeading, guessSection, categoriser, sectionOf, addItem, addMany, applyOps,
     setBought, editItem, view, suggest, seedOps, addStore, renameStore, moveStore, archiveStore, liveStores, exportData };
 });

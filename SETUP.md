@@ -1,4 +1,4 @@
-# Setup, once (v0.1.2)
+# Setup, once (v0.1.3)
 
 About 15 minutes on a computer. Nothing here should ask for a payment card. Never put a password in a chat or in this repository.
 

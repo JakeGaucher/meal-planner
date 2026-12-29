@@ -64,6 +64,15 @@ with sync_playwright() as p:
     tick(A, 'Milk'); expect(B.locator('.row.on')).to_have_count(0); ok('un-tick puts it back')
     add(A, 'Yogurt'); expect(row(A, 'Yogurt')).to_be_visible(); home(A); expect(count(A, 'Walmart')).to_have_text('5'); ok('adding inside a store puts it on that store')
 
+    # Categories
+    goto(A, 'Walmart'); goto(B, 'Walmart'); under = lambda g, n: row(g, n).evaluate("r=>{while(r&&r.tagName!=='H2')r=r.previousElementSibling;return r.textContent}")
+    add(A, 'Zorp'); expect(row(B, 'Zorp')).to_be_visible(); assert under(B, 'Zorp') == 'Other' and under(B, 'Milk') == 'Dairy and eggs'
+    edit(A, 'Zorp'); A.select_option('#edit-section', 'Frozen'); A.click('#edit-form .primary'); expect(B.locator('#list h2', has_text='Frozen')).to_be_visible(); assert under(B, 'Zorp') == 'Frozen'
+    add(B, 'Spicy zorp'); expect(row(A, 'Spicy zorp')).to_be_visible(); assert under(A, 'Spicy zorp') == 'Frozen'
+    for n in ('Zorp', 'Spicy zorp'): edit(A, n); A.click('#edit-remove'); expect(row(B, n)).to_have_count(0)
+    A.wait_for_timeout(300); ok('a changed category is remembered and used for a similar item on the other phone')
+    tick(A, 'Milk'); A.wait_for_timeout(900); assert 'line-through' in row(A, 'Milk').locator('span').evaluate('e=>getComputedStyle(e).textDecorationLine'); A.screenshot(path=f'{SHOTS}/checked.png'); tick(A, 'Milk'); expect(B.locator('.row.on')).to_have_count(0); home(A); home(B); ok('a checked item is struck through')
+
     # Swipe back
     goto(A, 'Walmart'); touch(A, 120, 320); expect(A.locator('#shop')).to_be_hidden(); expect(count(A, 'Walmart')).to_have_text('5')
     goto(A, 'Walmart'); touch(A, 120, 160, ms=60); assert shopping(A); touch(A, 200, 206, 420, 260); assert shopping(A); touch(A, 300, 100); assert shopping(A); expect(A.locator('.row.on')).to_have_count(0); ok('swipe right goes back; short, vertical and left swipes do not; none tick an item')
