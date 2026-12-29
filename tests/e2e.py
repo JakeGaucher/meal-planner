@@ -94,6 +94,30 @@ with sync_playwright() as p:
     expect(B.locator('#shop-left')).to_have_text('3 to get', timeout=30000); ok('both phones agree after reconnecting; both edits to Rice kept')
     home(A); home(B)
 
+    # Recipes
+    tab = lambda g, n: g.click(f'#tabs button[data-tab="{n}"]')
+    home(A); home(B); tab(A, 'recipes'); tab(B, 'recipes'); expect(A.locator('#recipe-list')).to_contain_text('No recipes yet'); A.screenshot(path=f'{SHOTS}/recipes-empty.png')
+    A.click('#new-recipe'); A.fill('#r-text', 'https://example.com/soup'); A.click('#r-go'); expect(A.locator('#r-read')).to_contain_text('only a link')
+    A.fill('#r-text', 'Test Noodle Soup\nServes 4\nIngredients\n1 1/2 cups chicken broth\n2 large eggs, beaten\n1 pack zorp noodles (about 200 g)\nLarge handful fresh cilantro leaves and tender stems (plus extra for garnish)\nInstructions\n1. Boil the broth.\n2. Add everything else and serve.'); A.click('#r-go')
+    expect(A.locator('#r-rows .ing')).to_have_count(4); expect(A.locator('#r-title')).to_have_value('Test Noodle Soup'); expect(A.locator('#r-serves')).to_have_value('4')
+    names = lambda g: g.locator('.r-name').evaluate_all('l=>l.map(i=>i.value)'); print(names(A)); assert 'Cilantro' in names(A) and 'Eggs' in names(A)
+    expect(A.locator('.ing.check')).to_have_count(1); A.screenshot(path=f'{SHOTS}/recipe-new.png'); A.locator('.ing.check').scroll_into_view_if_needed(); A.screenshot(path=f'{SHOTS}/recipe-rows.png'); ok('a pasted recipe becomes one row per ingredient, unknown name marked')
+    A.reload(); expect(A.locator('#recipe-form')).to_be_visible(); expect(A.locator('#r-rows .ing')).to_have_count(4); expect(A.locator('#r-title')).to_have_value('Test Noodle Soup'); ok('an unsaved recipe survives iOS closing the app')
+    A.locator('.ing.check .r-name').fill('Rice noodles'); expect(A.locator('.ing.check')).to_have_count(0); A.locator('.r-amount').first.fill('2'); A.fill('#r-tags', 'Quick, soup')
+    A.click('#r-add'); A.locator('.r-name').last.fill('1/2 cup sour cream'); A.locator('.r-name').last.press('Enter'); expect(A.locator('.ing')).to_have_count(6); assert names(A)[4] == 'Sour cream', names(A); expect(A.locator('.r-amount').nth(4)).to_have_value('1/2')
+    A.locator('#recipe-form .primary').click(); expect(A.locator('#recipe-title')).to_have_text('Test Noodle Soup'); expect(A.locator('.line')).to_have_count(5); A.wait_for_timeout(500); A.screenshot(path=f'{SHOTS}/recipe.png')
+    B.locator('.recipe-row').click(); expect(B.locator('.line')).to_have_count(5); expect(B.locator('#recipe-body')).to_contain_text('Large handful fresh cilantro'); ok('rows can be corrected and added; the saved recipe reaches the other phone')
+    A.click('#recipe-vary'); A.locator('#recipe-form .primary').click(); expect(A.locator('#r-error')).to_contain_text('different'); A.fill('#r-version', 'With tofu'); A.locator('.r-name').first.fill('Tofu'); A.screenshot(path=f'{SHOTS}/recipe-vary.png'); A.locator('#recipe-form .primary').click()
+    expect(A.locator('.chips button')).to_have_count(2); expect(B.locator('.chips button')).to_have_count(2); expect(A.locator('.line').first).not_to_contain_text('broth'); expect(B.locator('.line').first).to_contain_text('broth'); A.wait_for_timeout(300); A.screenshot(path=f'{SHOTS}/recipe-versions.png'); ok('a variation is saved beside the original')
+    touch(A, 120, 320); expect(A.locator('#recipe')).to_be_hidden(); A.wait_for_timeout(300); A.screenshot(path=f'{SHOTS}/recipes.png'); expect(A.locator('.recipe-row')).to_have_count(1); expect(A.locator('.recipe-row')).to_contain_text('2 versions')
+    A.fill('#find', 'tofu'); A.locator('.recipe-row').click(); expect(A.locator('.chips [aria-pressed=true]')).to_have_text('With tofu'); A.click('#recipe-back'); A.fill('#find', 'beef'); expect(A.locator('#recipe-list')).to_contain_text('No recipe matches'); A.fill('#find', ''); ok('search finds an ingredient and opens that version; swipe goes back')
+    B.click('#recipe-back'); B.click('#new-recipe'); B.fill('#r-text', 'Ingredients\n1 pack zorp noodles\n2 cups chicken broth'); B.click('#r-go'); expect(B.locator('.ing')).to_have_count(2); assert names(B) == ['Rice noodles', 'Chicken stock'], names(B); B.fill('#r-title', 'Second'); B.screenshot(path=f'{SHOTS}/recipe-new-se.png'); ok('a name corrected on one phone is known on the other')
+    B.click('#r-cancel'); expect(B.locator('#recipe-form')).to_be_hidden(); B.click('#toast-undo'); expect(B.locator('#r-title')).to_have_value('Second'); B.click('#r-cancel'); ok('cancel can be undone')
+    A.locator('.recipe-row').click(); A.click('#recipe-edit'); A.click('#r-remove'); expect(B.locator('#recipe-list')).not_to_contain_text('versions'); expect(B.locator('.recipe-row')).to_have_count(1); expect(B.locator('.recipe-row')).to_contain_text('Tofu'); A.click('#toast-undo'); expect(B.locator('#recipe-list')).to_contain_text('2 versions'); expect(B.locator('.recipe-row')).to_have_count(1); ok('removing the original keeps the variation, and undo brings it back')
+    cB.set_offline(True); B.click('#new-recipe'); B.fill('#r-title', 'Offline stew'); B.locator('#recipe-form .primary').click(); expect(B.locator('#recipe-title')).to_have_text('Offline stew'); B.reload(); expect(B.locator('#recipe-title')).to_have_text('Offline stew'); cB.set_offline(False); expect(A.locator('.recipe-row')).to_have_count(2, timeout=30000); B.click('#recipe-back'); ok('a name-only recipe saved offline arrives later')
+    for g in (A, B): assert g.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'sideways scroll'
+    A.reload(); expect(A.locator('#recipe-list')).to_be_visible(); tab(A, 'groceries'); tab(B, 'groceries'); expect(A.locator('.store-row').first).to_be_visible(); ok('the app reopens on the last tab')
+
     # Settings and export
     A.click('#open-settings'); A.fill('#store-name', 'Bakery'); A.click('#store-add button'); expect(B.locator('#stores')).to_contain_text('Bakery')
     A.click('[aria-label="Move Costco up"]'); expect(B.locator('.store-row').nth(1)).to_contain_text('Costco'); A.screenshot(path=f'{SHOTS}/settings.png')
@@ -112,8 +136,18 @@ with sync_playwright() as p:
     assert B.evaluate(CACHED) > 0, 'cache check is not measuring anything'
     B.click('#open-settings'); B.click('#signout'); expect(B.locator('#signin')).to_be_visible(); B.wait_for_timeout(500)
     left = B.evaluate(CACHED); assert left == 0, left; ok('sign out clears the lists from the phone')
-    cC, C = phone('C', scheme='dark'); signin(C, 'three@example.com'); expect(C.locator('#message')).to_contain_text('not on the list'); assert 'Onions' not in C.content(); ok('a third account sees nothing')
+    cC, C = phone('C', scheme='dark'); signin(C, 'three@example.com'); expect(C.locator('#message')).to_contain_text('not on the list'); assert 'Toasted sesame' not in C.content() and 'Noodle Soup' not in C.content(); ok('a third account sees nothing')
     cD, D = phone('D', scheme='dark'); signin(D, 'one@example.com'); goto(D, 'Asian market'); tick(D, 'Bok choy'); D.wait_for_timeout(800); expect(row(D, 'Onions')).to_be_visible(); D.screenshot(path=f'{SHOTS}/dark.png')
+    home(D); tab(D, 'recipes'); D.locator('.recipe-row').last.click(); D.wait_for_timeout(500); D.screenshot(path=f'{SHOTS}/recipe-dark.png'); D.click('#recipe-edit'); D.screenshot(path=f'{SHOTS}/recipe-edit-dark.png'); D.click('#r-cancel'); cD.close()
+    # Before the recipe rules are published, the groceries must keep working.
+    rules = open(os.path.join(serve.ROOT, 'firestore.rules')).read(); older = rules.replace(", 'recipes', 'meals'", ''); assert older != rules
+    publish = lambda text: req('PUT', 'http://127.0.0.1:8085/emulator/v1/projects/demo-meal:securityRules', {'rules': {'files': [{'name': 'firestore.rules', 'content': text}]}})
+    try:
+        publish(older); cE, E = phone('E'); errors_before = len(errors); signin(E, 'one@example.com'); expect(E.locator('.store-row').first).to_be_visible(); add(E, 'Plums'); expect(E.locator('#sync')).to_contain_text('to get')
+        tab(E, 'recipes'); expect(E.locator('#recipes-setup')).to_be_visible(); expect(E.locator('#new-recipe')).to_be_hidden(); E.screenshot(path=f'{SHOTS}/recipes-setup.png')
+        del errors[errors_before:]
+    finally: publish(rules)
+    E.click('#recipes-retry'); expect(E.locator('.recipe-row')).to_have_count(2); ok('groceries work before the recipe rules are published; Try again opens the recipes after'); D = E
     # Speed with a large list
     ms = D.evaluate("""async()=>{const C=Core,now=Date.now();let s=C.applyOps({stores:[],ingredients:[],items:[],home:{}},C.seedOps(now));const l=[];for(let i=0;i<300;i++)l.push({name:'thing number '+i+' q',amount:'2',stores:['costco']});s=C.applyOps(s,C.addMany(s,l,{now}).ops);const t=performance.now();for(let i=0;i<20;i++)C.view(s,'all',now);return (performance.now()-t)/20}"""); assert ms < 50; ok(f'300-item list computed in {ms:.1f} ms')
     b.close()

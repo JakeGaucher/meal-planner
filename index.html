@@ -38,16 +38,28 @@
 </main>
 
 <div id="app" hidden>
-  <section id="home" aria-label="Stores">
-    <header class="top"><h1>Groceries</h1><span id="sync" role="status"></span>
+  <section id="home">
+    <header class="top"><nav id="tabs" aria-label="Sections"><button type="button" data-tab="recipes"><span>Recipes</span></button><button type="button" data-tab="groceries"><span>Groceries</span></button></nav><em id="sync" role="status"></em>
       <button id="open-settings" class="icon" aria-label="Settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg></button></header>
+    <div id="groceries" class="panel">
     <div class="scroll"><div id="stores"></div><button id="open-paste" class="plain">Paste a whole list</button></div>
     <div id="ask" hidden></div>
     <form class="add" id="add-home"><label for="add-home-text" class="sr">Add an item</label>
       <input id="add-home-text" placeholder="Add an item" autocomplete="off" autocapitalize="sentences" enterkeyhint="done">
       <button class="icon" aria-label="Add"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13"/></svg></button></form>
+    </div>
+    <div id="recipes" class="panel" hidden>
+      <div class="scroll" id="recipes-setup" hidden><div class="empty"><p>One step left: the recipe book needs the new database rules.</p><p>In Firebase, open Firestore, then Rules, and add 'recipes' and 'meals' to the list of names. SETUP.md has the exact line.</p><button type="button" id="recipes-retry">Try again</button></div></div>
+      <div class="scroll" id="recipes-main" hidden><div class="search"><label for="find" class="sr">Search recipes</label><input id="find" type="search" placeholder="Search by name, ingredient or tag" autocomplete="off" enterkeyhint="search"></div><div id="recipe-list"></div></div>
+      <div class="foot" id="recipes-foot" hidden><button type="button" class="primary" id="new-recipe">New recipe</button></div>
+    </div>
   </section>
-  <section id="shop" aria-labelledby="shop-name">
+  <section id="recipe" class="page" aria-labelledby="recipe-title">
+    <header class="top"><button id="recipe-back" class="icon" aria-label="All recipes"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4l-6 6 6 6"/></svg></button><h1 id="recipe-title"></h1><button id="recipe-edit" class="plain">Edit</button></header>
+    <div class="scroll" id="recipe-scroll"><div id="recipe-body"></div></div>
+    <div class="foot"><button type="button" id="recipe-vary">Save a variation</button></div>
+  </section>
+  <section id="shop" class="page" aria-labelledby="shop-name">
     <header class="top"><button id="back" class="icon" aria-label="All stores"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4l-6 6 6 6"/></svg></button><h1 id="shop-name"></h1><span id="shop-left"></span></header>
     <div class="scroll" id="shop-scroll"><div id="list"></div></div>
     <form class="add" id="add-shop"><label for="add-shop-text" class="sr">Add an item to this store</label>
@@ -67,6 +79,23 @@
     <label for="edit-section">Category</label><select id="edit-section"></select>
     <p id="edit-error" class="error" role="alert" hidden></p>
     <div class="actions"><button type="button" id="edit-remove" class="danger">Remove</button><button type="button" id="edit-cancel">Cancel</button><button class="primary">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="recipe-form" aria-labelledby="recipe-form-title">
+  <form id="recipe-form-form" autocomplete="off">
+    <div class="title"><h2 id="recipe-form-title" tabindex="-1"></h2><button type="button" class="plain" id="r-cancel">Cancel</button><button class="primary">Save</button></div>
+    <p id="r-error" class="error" role="alert" hidden></p>
+    <div id="r-title-box"><label for="r-title">Name. This is all you need.</label><input id="r-title"></div>
+    <div id="r-version-box"><label for="r-version">What’s different? This becomes its name.</label><input id="r-version" placeholder="Such as “With pork”"></div>
+    <div id="r-paste-box"><label for="r-text">Paste a recipe (optional)</label><textarea id="r-text" rows="3" placeholder="From a website, a photo or your notes"></textarea><button type="button" id="r-go">Read it</button><p id="r-read" class="hint" role="status"></p></div>
+    <h3>Ingredients</h3><p class="hint">The name is what goes on the grocery list. Amount and unit are optional.</p>
+    <div id="r-rows"></div><button type="button" class="plain" id="r-add">Add an ingredient</button><datalist id="r-names"></datalist>
+    <label for="r-steps">Steps, one per line</label><textarea id="r-steps" rows="6"></textarea>
+    <label for="r-serves">Serves</label><input id="r-serves" inputmode="numeric">
+    <label for="r-tags">Tags, with commas between them</label><input id="r-tags" autocapitalize="none">
+    <details id="r-left" hidden><summary id="r-left-title"></summary><p class="hint">Check that nothing you need is here.</p><div id="r-left-lines"></div></details>
+    <div class="actions"><button type="button" id="r-remove" class="danger">Remove this recipe</button></div>
   </form>
 </dialog>
 
@@ -98,6 +127,8 @@
 
 <div id="toast" role="status" hidden><span id="toast-text"></span><button id="toast-undo">Undo</button></div>
 <script src="core.js"></script>
+<script src="vendor/parse-ingredient.js"></script>
+<script src="reader.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -163,7 +163,7 @@
 
   /** Apply ops to plain state. Used by tests, by the demo, and to add many lines in one go. */
   function applyOps(state, ops) {
-    const next = Object.assign({}, state, { stores: state.stores.slice(), ingredients: state.ingredients.slice(), items: state.items.slice() });
+    const next = Object.assign({}, state, { stores: state.stores.slice(), ingredients: state.ingredients.slice(), items: state.items.slice(), recipes: Array.isArray(state.recipes) ? state.recipes.slice() : state.recipes });
     for (const { op, path, data, merge } of ops) {
       const [col, id] = path.split('/');
       if (col === 'home') { next.home = Object.assign({}, merge ? next.home : {}, data); continue; }
@@ -275,12 +275,67 @@
   /** Archived, not deleted, so nothing on the lists is lost and undo is simple. */
   const archiveStore = (id, archived = true) => [{ op: 'update', path: 'stores/' + id, data: { archived } }];
 
+  /* ---------- recipes ---------- */
+  /** A recipe and its variations, original first. */
+  const family = (state, r) => state.recipes.filter(x => (x.of || x.id) === (r.of || r.id)).sort((a, b) => !!a.of - !!b.of || a.createdAt - b.createdAt);
+
+  /** One entry per family, by title. match is the version that fits the search, so a search for "tofu" opens the tofu one. */
+  function findRecipes(state, query) {
+    const words = clean(query).toLowerCase().split(' ').filter(Boolean);
+    const fits = r => { const text = [r.title, r.version, ...(r.tags || []), ...(r.ingredients || []).map(i => i.name + ' ' + (i.said || ''))].join(' ').toLowerCase(); return words.every(w => text.includes(w)); };
+    return state.recipes.filter(r => !r.of || !byId(state.recipes, r.of)).map(r => { const all = family(state, r); return { recipe: r, versions: all.length, match: all.find(fits) }; })
+      .filter(x => x.match).sort((a, b) => a.recipe.title.localeCompare(b.recipe.title));
+  }
+
+  /** Ops to add or change a recipe, and to remember its ingredient names. f = {title, version, of, serves, tags, ingredients, steps}.
+      isCommon(name) says whether the app knows a name already, so only new ones are stored. */
+  function saveRecipe(state, id, f, { now, by = '', isCommon = () => false }) {
+    const title = clean(f.title); if (!title) return { ops: [], error: 'empty' };
+    const old = byId(state.recipes, id), rows = f.ingredients.filter(i => clean(i.name));
+    const data = { title, version: clean(f.version), of: f.of || null, serves: f.serves > 0 ? Math.min(999, Math.round(f.serves)) : null,
+      tags: uniq(f.tags.map(t => clean(t).toLowerCase()).filter(Boolean)), steps: f.steps.map(clean).filter(Boolean),
+      ingredients: rows.map(i => ({ amount: clean(i.amount), unit: i.unit || '', name: capital(clean(i.name)), said: clean(i.said), group: i.group || '' })) };
+    const ops = [];
+    if (!old) ops.push({ op: 'set', path: 'recipes/' + id, data: Object.assign(data, { addedBy: by, createdAt: now, updatedAt: now }) });
+    else {
+      // Only what changed is sent, so one phone's new tag doesn't undo the other's new step.
+      const diff = {}; for (const k in data) if (JSON.stringify(data[k]) !== JSON.stringify(old[k] === undefined ? null : old[k])) diff[k] = data[k];
+      if (Object.keys(diff).length) ops.push({ op: 'update', path: 'recipes/' + id, data: Object.assign(diff, { updatedAt: now }) });
+      if (diff.title) for (const r of family(state, old)) if (r.id !== id) ops.push({ op: 'update', path: 'recipes/' + r.id, data: { title } });
+    }
+    const learn = new Map(), aliasesOf = key => learn.get(key) || (byId(state.ingredients, key) || {}).aliases || [];
+    for (const i of rows) {
+      const key = keyOf(i.name); if (!key) continue;
+      const had = aliasesOf(key), changed = i.heard && i.guess !== undefined && keyOf(i.guess) !== key;
+      // A corrected name: remember the wording, unless that wording is itself something else we know. Then it was a swap.
+      const fix = changed && i.heard !== key && !isCommon(i.heard) && !(i.sure && i.heard === keyOf(i.guess));
+      if (fix && !had.includes(i.heard)) learn.set(key, [...had, i.heard]);
+      else if (!byId(state.ingredients, key) && !learn.has(key) && !isCommon(i.name)) learn.set(key, had);
+      // One wording means one thing, so the latest correction wins.
+      if (fix || (changed && i.heard === key)) for (const g of state.ingredients) if (g.id !== key && aliasesOf(g.id).includes(i.heard)) learn.set(g.id, aliasesOf(g.id).filter(a => a !== i.heard));
+    }
+    const categorise = categoriser(state);
+    for (const [key, aliases] of learn) {
+      if (byId(state.ingredients, key)) { ops.push({ op: 'set', merge: true, path: 'ingredients/' + key, data: { aliases } }); continue; }
+      const name = capital(clean(rows.find(i => keyOf(i.name) === key).name));
+      ops.push({ op: 'set', path: 'ingredients/' + key, data: { name, aliases, stores: [], section: categorise(name), sectionPicked: false, createdAt: now } });
+    }
+    return { ops, id };
+  }
+
+  /** Removing an original keeps its variations: the oldest one takes its place. */
+  function removeRecipe(state, id) {
+    const r = byId(state.recipes, id); if (!r) return [];
+    const rest = r.of ? [] : family(state, r).filter(x => x.id !== id), [first, ...others] = rest;
+    return [{ op: 'delete', path: 'recipes/' + id }, ...(first ? [{ op: 'update', path: 'recipes/' + first.id, data: { of: null } }] : []), ...others.map(x => ({ op: 'update', path: 'recipes/' + x.id, data: { of: first.id } }))];
+  }
+
   function exportData(state, now) {
     const sort = l => l.slice().sort((a, b) => a.id < b.id ? -1 : 1);
     return { app: 'meal-planner', schemaVersion: SCHEMA_VERSION, exportedAt: new Date(now).toISOString(),
-      home: state.home || {}, stores: sort(state.stores), ingredients: sort(state.ingredients), items: sort(state.items) };
+      home: state.home || {}, stores: sort(state.stores), ingredients: sort(state.ingredients), items: sort(state.items), recipes: sort(Array.isArray(state.recipes) ? state.recipes : []) };
   }
 
-  return { SCHEMA_VERSION, SECTIONS, BOUGHT_VISIBLE_MS, keyOf, parseLine, parsePaste, storeHeading, guessSection, categoriser, sectionOf, addItem, addMany, applyOps,
-    setBought, editItem, view, suggest, seedOps, addStore, renameStore, moveStore, archiveStore, liveStores, exportData };
+  return { SCHEMA_VERSION, SECTIONS, BOUGHT_VISIBLE_MS, clean, capital, keyOf, parseLine, parsePaste, storeHeading, guessSection, categoriser, sectionOf, addItem, addMany, applyOps,
+    setBought, editItem, view, suggest, seedOps, addStore, renameStore, moveStore, archiveStore, liveStores, family, findRecipes, saveRecipe, removeRecipe, exportData };
 });

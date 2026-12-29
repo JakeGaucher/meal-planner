@@ -1,11 +1,13 @@
 import * as Data from './data.js';
-const Core = window.Core, VERSION = '0.1.3';
+import { setupRecipes } from './recipes.js';
+const Core = window.Core, VERSION = '0.2.0';
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
   for (const k in props) k in e ? (e[k] = props[k]) : e.setAttribute(k, props[k]);
   e.append(...kids.filter(k => k != null && k !== '')); return e;
 };
+const icon = d => { const s = document.createElement('span'); s.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`; return s.firstChild; };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 let state = null, user = null, stop = null, seeded = false, editing = null, editStores = [], undo = null, toastTimer, off = {}, status = '';
@@ -16,8 +18,9 @@ function message(title, text, action, run) {
   $('message-title').textContent = title; $('message-text').textContent = text;
   $('message-action').hidden = !action; $('message-action').textContent = action || ''; $('message-action').onclick = run; show('message');
 }
-function toast(text, undoOps) {
-  $('toast-text').textContent = text; undo = undoOps || null; $('toast-undo').hidden = !undo; $('toast').hidden = false;
+/** back: ops to undo with, or a function to call. */
+function toast(text, back) {
+  $('toast-text').textContent = text; undo = back || null; $('toast-undo').hidden = !undo; $('toast').hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 7000 : 3500);
 }
 function error(id, text) { $(id).textContent = text || ''; $(id).hidden = !text; }
@@ -44,13 +47,14 @@ function render() {
   // Just after a tick, wait so the highlighter can finish before the item moves down.
   if (now < hold) { clearTimeout(holdTimer); holdTimer = setTimeout(render, hold - now + 10); return; }
   const v = Core.view(state, shop || 'all', now), focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
-  $('sync').textContent = status || (v.counts.all ? `${v.counts.all} to get` : 'Nothing to get');
+  $('sync').textContent = status || (tab !== 'groceries' ? '' : v.counts.all ? `${v.counts.all} to get` : 'Nothing to get');
   $('stores').replaceChildren(...[...v.stores, ...(v.counts.none ? [{ id: 'none', name: NO_STORE }] : [])].map(s => {
     const names = itemsIn(s.id, now).map(i => i.name).join(', ');
     return el('button', { type: 'button', className: 'store-row', 'data-store': s.id, 'data-key': 's' + s.id }, el('b', {}, s.name), el('em', {}, String(v.counts[s.id] || '')), el('small', {}, names || 'Nothing to get'));
   }));
   if (shop && shop !== 'none' && !v.stores.some(s => s.id === shop)) closeShop();
   if (shop) renderShop(v);
+  recipes.render();
   if (focus) { const f = [...document.querySelectorAll('#app [data-key]')].find(b => b.dataset.key === focus); if (f) f.focus({ preventScroll: true }); }
   if ($('settings').open) renderSettings();
 }
@@ -76,11 +80,21 @@ $('list').onclick = e => {
 };
 
 /* ---------- moving between the stores and one store ---------- */
-function place(x, animate) {
-  for (const id of ['home', 'shop']) $(id).classList.toggle('anim', animate);
-  $('shop').style.visibility = x < 1 ? 'visible' : 'hidden';
-  $('shop').style.transform = `translateX(${x * 100}%)`; $('home').style.transform = `translateX(${(x - 1) * 25}%)`;
+function slide(page, x, animate) {
+  for (const id of ['home', page]) $(id).classList.toggle('anim', animate);
+  $(page).style.visibility = x < 1 ? 'visible' : 'hidden';
+  $(page).style.transform = `translateX(${x * 100}%)`; $('home').style.transform = `translateX(${(x - 1) * 25}%)`;
 }
+const place = (x, animate) => slide('shop', x, animate);
+let tab = 'groceries';
+function openTab(name) {
+  tab = name; hideSuggest(); clearAsk();
+  for (const b of $('tabs').children) b.dataset.tab === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  for (const id of ['recipes', 'groceries']) $(id).hidden = id !== name;
+  try { localStorage.setItem('tab', name); } catch {}
+  render();
+}
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) openTab(b.dataset.tab); };
 function remember() { try { shop ? localStorage.setItem('shop', JSON.stringify({ shop, at: Date.now() })) : localStorage.removeItem('shop'); } catch {} }
 function openShop(id, animate = true) {
   shop = id; hold = 0; clearAsk(); hideSuggest(); $('shop-scroll').scrollTop = 0; render(); if (!shop) return;
@@ -94,11 +108,10 @@ function closeShop() {
 }
 $('stores').onclick = e => { const b = e.target.closest('[data-store]'); if (b) openShop(b.dataset.store); };
 $('back').onclick = closeShop;
-$('shop').addEventListener('keydown', e => { if (e.key === 'Escape') closeShop(); });
 
-// Swipe right anywhere on a store's page. The page follows the finger, then finishes or springs back.
-{
-  const page = $('shop'); let d = null, moved = false, wheel = 0, wheelTimer;
+// Swipe right anywhere on a page to go back. The page follows the finger, then finishes or springs back.
+function swipeAway(id, close) {
+  const page = $(id), place = (x, animate) => slide(id, x, animate); let d = null, moved = false, wheel = 0, wheelTimer;
   page.addEventListener('pointerdown', e => { if (!e.isPrimary) return; moved = false; d = e.target.closest('input') ? null : { x: e.clientX, y: e.clientY, t: e.timeStamp, id: e.pointerId, on: false, p: 0 }; });
   page.addEventListener('pointermove', e => {
     if (!d || e.pointerId !== d.id) return;
@@ -114,16 +127,20 @@ $('shop').addEventListener('keydown', e => { if (e.key === 'Escape') closeShop()
     if (!d || e.pointerId !== d.id) return;
     const { on, p, t } = d; d = null; if (!on) return;
     const quick = p > 0.08 && p * page.clientWidth / Math.max(1, e.timeStamp - t) > 0.45;
-    if (e.type === 'pointerup' && (p > 0.35 || quick)) closeShop(); else place(0, true);
+    if (e.type === 'pointerup' && (p > 0.35 || quick)) close(); else place(0, true);
   };
   page.addEventListener('pointerup', end); page.addEventListener('pointercancel', end);
   page.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true); // a swipe never ticks
   page.addEventListener('wheel', e => {
-    if (!shop || Math.abs(e.deltaX) < Math.abs(e.deltaY)) return;
+    if (page.inert || Math.abs(e.deltaX) < Math.abs(e.deltaY)) return;
     e.preventDefault(); wheel += e.deltaX; clearTimeout(wheelTimer); wheelTimer = setTimeout(() => { wheel = 0; }, 200);
-    if (wheel < -90) { wheel = 0; closeShop(); }
+    if (wheel < -90) { wheel = 0; close(); }
   }, { passive: false });
+  page.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 }
+swipeAway('shop', closeShop);
+const recipes = setupRecipes({ $, el, icon, plural, commit, toast, error, getState: () => state, getUser: () => user, slide, swipeAway });
+$('recipes-retry').onclick = () => location.reload();
 
 // Keep the add box above the iPhone keyboard, which covers the page without resizing it.
 if (window.visualViewport) {
@@ -218,7 +235,7 @@ $('edit-remove').onclick = () => {
   const { id, ...data } = i; commit([{ op: 'delete', path: 'items/' + id }]);
   toast(`${i.name} removed.`, [{ op: 'set', path: 'items/' + id, data }]);
 };
-$('toast-undo').onclick = () => { const ops = undo; $('toast').hidden = true; undo = null; if (ops) commit(ops); };
+$('toast-undo').onclick = () => { const back = undo; $('toast').hidden = true; undo = null; if (typeof back === 'function') back(); else if (back) commit(back); };
 
 /* ---------- settings ---------- */
 function renderSettings() {
@@ -277,10 +294,12 @@ function onData({ state: next, pending, fromCache }) {
   if (!state.home && !fromCache && !seeded) { seeded = true; return commit(Core.seedOps(Date.now())); }
   if (!state.home && fromCache && !state.stores.length) return; // first run on this phone: wait for the server
   if ($('app').hidden) {
-    show('app'); place(1, false); $('shop').inert = true;
+    show('app'); for (const id of ['shop', 'recipe']) { slide(id, 1, false); $(id).inert = true; }
+    try { openTab(localStorage.getItem('tab') === 'recipes' ? 'recipes' : 'groceries'); } catch { openTab('groceries'); }
     // iOS may close the app mid-shop, so go back to the store that was open within the last two hours.
     try { const was = JSON.parse(localStorage.getItem('shop')); if (was && Date.now() - was.at < 72e5 && (was.shop === 'none' || Core.liveStores(state.stores).some(x => x.id === was.shop))) openShop(was.shop, false); } catch {}
   }
+  if (!restored && Array.isArray(state.recipes)) { restored = true; if (tab === 'recipes') recipes.restore(); }
   status = !navigator.onLine ? 'Offline' : pending ? 'Saving…' : fromCache ? 'Connecting…' : '';
   render();
 }
@@ -290,7 +309,7 @@ function onError(e) {
   else message('Something went wrong', 'Your lists could not be opened.', 'Try again', () => location.reload());
   console.warn('watch failed', e.code);
 }
-let last = null; const onChange = d => { last = d; onData(d); };
+let last = null, restored = false; const onChange = d => { last = d; onData(d); };
 for (const ev of ['online', 'offline']) addEventListener(ev, () => last && state && onData({ ...last, state }));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 

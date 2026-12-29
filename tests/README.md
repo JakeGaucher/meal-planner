@@ -1,6 +1,6 @@
 # Tests
 
-`node tests/run-tests.js` tests the list logic and needs nothing installed.
+`node tests/run-tests.js` tests the list and recipe logic, and `node tests/reader.test.js` tests reading pasted recipes. They need nothing installed.
 
 The other two need the Firebase emulators, plus `npm i -g firebase-tools` and a recent Java:
 

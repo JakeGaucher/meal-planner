@@ -131,4 +131,34 @@ t('export holds every record and unknown fields', () => { let s = add(seeded(), 
 t('inputs are never changed in place', () => { const s = freeze(add(add(seeded(), 'Rice', { stores: ['costco'] }), 'Milk')); add(s, 'rice', { amount: '2' }); C.view(s, 'all', NOW); C.moveStore(s, 'costco', 1); C.addMany(s, [{ name: 'x', stores: [] }], { now: NOW }); C.exportData(s, NOW); });
 t('no undefined values, which the database refuses', () => { const s = seeded(), m = C.addMany(s, C.parsePaste('milk\nrice 2', s.stores), { now: NOW }); eq(JSON.parse(JSON.stringify(m.ops)).map(o => o.data), m.ops.map(o => o.data)); });
 
+/* ---------- recipes ---------- */
+const recipe = (f = {}) => ({ title: 'Test soup', version: '', of: null, serves: 4, tags: ['Quick', ' quick '], steps: ['Boil.', ' '], ingredients: [{ amount: '2', unit: 'cup', name: 'broth', said: '2 cups broth' }], ...f });
+const opts = { now: NOW, by: 'one', isCommon: n => ['broth', 'tofu', 'pork'].includes(C.keyOf(n)) };
+const withRecipe = (s, id, f, o = {}) => C.applyOps(s, C.saveRecipe(s, id, recipe(f), { ...opts, ...o }).ops);
+const book = () => ({ ...seeded(), recipes: [] });
+t('a recipe is saved tidily, and a name alone is enough', () => {
+  const s = withRecipe(book(), 'a'); eq(s.recipes[0].tags, ['quick']); eq(s.recipes[0].steps, ['Boil.']); eq(s.recipes[0].ingredients[0].name, 'Broth'); eq(s.ingredients.length, 0);
+  eq(C.saveRecipe(s, 'b', recipe({ title: ' ' }), opts).error, 'empty'); eq(withRecipe(s, 'b', { title: 'Later', ingredients: [], steps: [], tags: [], serves: null }).recipes.length, 2);
+});
+t('saving a recipe again sends only what changed', () => { const s = withRecipe(book(), 'a'); eq(C.saveRecipe(s, 'a', recipe(), opts).ops, []); eq(C.saveRecipe(s, 'a', recipe({ serves: 2 }), { ...opts, now: NOW + 5 }).ops, [{ op: 'update', path: 'recipes/a', data: { serves: 2, updatedAt: NOW + 5 } }]); });
+t('a new ingredient name is added to the list of known ones, once', () => { let s = withRecipe(book(), 'a', { ingredients: [{ name: 'zorp leaves' }, { name: 'Zorp leaves' }] }); eq(s.ingredients.map(i => [i.name, i.aliases]), [['Zorp leaves', []]]); eq(C.saveRecipe(s, 'b', recipe({ ingredients: [{ name: 'Zorp leaves' }] }), opts).ops.length, 1); });
+t('a corrected name is remembered for next time', () => {
+  let s = withRecipe(book(), 'a', { ingredients: [{ name: 'Tofu', guess: 'Bean blocks', heard: 'bean-block', said: '1 pack bean blocks', sure: false }] });
+  eq(s.ingredients.map(i => [i.id, i.aliases]), [['tofu', ['bean-block']]]);
+  const t = withRecipe(s, 'c', { ingredients: [{ name: 'Pork', guess: 'Tofu', heard: 'bean-block', sure: true }] }); eq(t.ingredients.map(i => [i.id, i.aliases]), [['tofu', []], ['pork', ['bean-block']]]);
+  const u = withRecipe(s, 'c', { ingredients: [{ name: 'Bean blocks', guess: 'Tofu', heard: 'bean-block', sure: true }] }); eq(u.ingredients.map(i => [i.id, i.aliases]), [['tofu', []], ['bean-block', []]]);
+  s = withRecipe(s, 'b', { ingredients: [{ name: 'Tofu', guess: 'Soy slab', heard: 'soy-slab', sure: false }] }); eq(s.ingredients[0].aliases, ['bean-block', 'soy-slab']);
+});
+t('swapping one known ingredient for another is not taken as a correction', () => { const s = withRecipe(book(), 'a', { ingredients: [{ name: 'Tofu', guess: 'Pork', heard: 'pork', sure: true }] }); eq(s.ingredients, []); });
+t('a variation keeps the title in step with its original', () => {
+  let s = withRecipe(withRecipe(book(), 'a'), 'b', { of: 'a', version: 'With tofu', ingredients: [{ name: 'Tofu' }] }, { now: NOW + 1 }); s = withRecipe(s, 'a', { title: 'New soup' }); eq(s.recipes.map(r => r.title), ['New soup', 'New soup']);
+  eq(C.findRecipes(s, '').map(x => [x.recipe.id, x.versions]), [['a', 2]]); eq(C.findRecipes(s, 'tofu')[0].match.id, 'b'); eq(C.findRecipes(s, 'quick soup').length, 1); eq(C.findRecipes(s, 'beef'), []);
+});
+t('removing an original keeps its variations', () => {
+  let s = book(); [['a', null], ['b', 'a'], ['c', 'a']].forEach(([id, of], i) => { s = withRecipe(s, id, { of, version: id }, { now: NOW + i }); });
+  s = C.applyOps(s, C.removeRecipe(s, 'a')); eq(s.recipes.map(r => [r.id, r.of]), [['b', null], ['c', 'b']]); eq(C.removeRecipe(s, 'c').length, 1);
+});
+t('the export holds recipes, and works before they are switched on', () => { eq(C.exportData(withRecipe(book(), 'a'), NOW).recipes.length, 1); eq(C.exportData({ ...seeded(), recipes: 'denied' }, NOW).recipes, []); add({ ...seeded(), recipes: 'denied' }, 'Milk'); });
+t('recipes hold no undefined values and inputs are not changed', () => { const s = freeze(book()), r = C.saveRecipe(s, 'a', recipe({ ingredients: [{ name: 'Zorp' }] }), opts); eq(JSON.parse(JSON.stringify(r.ops)).map(o => o.data), r.ops.map(o => o.data)); });
+
 console.log(`${n - bad} of ${n} passed`); process.exit(bad ? 1 : 0);

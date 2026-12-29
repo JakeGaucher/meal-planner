@@ -8,7 +8,7 @@ service cloud.firestore {
     }
     match /households/home { allow read, write: if allowed(); }
     match /households/home/{collection}/{id} {
-      allow read, write: if allowed() && collection in ['stores', 'ingredients', 'items'];
+      allow read, write: if allowed() && collection in ['stores', 'ingredients', 'items', 'recipes', 'meals'];
     }
     // Every other path is refused by default.
   }

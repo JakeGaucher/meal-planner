@@ -10,7 +10,7 @@ const fs = require('fs'), path = require('path');
   const people = { first: env.authenticatedContext('FIRST_USER_ID'), second: env.authenticatedContext('SECOND_USER_ID'), stranger: env.authenticatedContext('someone-else'), signedOut: env.unauthenticatedContext() };
   for (const [who, ctx] of Object.entries(people)) {
     const db = ctx.firestore(), ok = who === 'first' || who === 'second', want = ok ? assertSucceeds : assertFails;
-    for (const c of ['stores', 'ingredients', 'items']) {
+    for (const c of ['stores', 'ingredients', 'items', 'recipes', 'meals']) {
       await t(`${who} list ${c}`, want(getDocs(collection(db, `households/home/${c}`))));
       await t(`${who} write ${c}`, want(setDoc(doc(db, `households/home/${c}/x`), { a: 1 })));
       await t(`${who} delete ${c}`, want(deleteDoc(doc(db, `households/home/${c}/x`))));

@@ -1,4 +1,4 @@
-# Setup, once (v0.1.3)
+# Setup, once (v0.2.0)
 
 About 15 minutes on a computer. Nothing here should ask for a payment card. Never put a password in a chat or in this repository.
 
@@ -18,6 +18,14 @@ About 15 minutes on a computer. Nothing here should ask for a payment card. Neve
 3. Replace `FIRST_USER_ID` and `SECOND_USER_ID` with the two UIDs, keeping the quote marks, then choose **Publish**.
 
 To add another person later, create their account and add their UID to that list.
+
+### Updating from v0.1 to v0.2
+
+The recipe book needs one more name in the published rules. In Firestore > **Rules**, find the line with `collection in`, make it read as below, then choose **Publish**. Leave the two UIDs as they are.
+
+    allow read, write: if allowed() && collection in ['stores', 'ingredients', 'items', 'recipes', 'meals'];
+
+Until then the groceries work as before, and the Recipes tab shows a reminder.
 
 ## 3. Connect the app to the project
 
