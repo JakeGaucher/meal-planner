@@ -8,7 +8,8 @@ Lists and recipes live in Firebase and are never stored in this repository. Firs
 | `core.js` | List logic: reading typed lines, stores, merging, editing. No screen or database code |
 | `reader.js` | Turns pasted recipe text into ingredients and steps, and tidies ingredient names |
 | `plan.js` | The week: days, what the meals need, and building the lists from it |
-| `app.js`, `recipes.js`, `week.js`, `index.html`, `app.css` | The screens |
+| `import.js` | Checks a file of finished recipes before it is saved |
+| `app.js`, `recipes.js`, `week.js`, `importer.js`, `index.html`, `app.css` | The screens |
 | `data.js` | The only file that talks to Firebase |
 | `config.js` | Which Firebase project to use |
 | `firestore.rules` | Who can read and change the data |

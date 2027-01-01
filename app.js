@@ -1,7 +1,8 @@
 import * as Data from './data.js';
 import { setupRecipes } from './recipes.js';
 import { setupWeek } from './week.js';
-const Core = window.Core, Plan = window.Plan, VERSION = '0.3.0';
+import { setupImport } from './importer.js';
+const Core = window.Core, Plan = window.Plan, VERSION = '0.4.0';
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -143,6 +144,7 @@ function swipeAway(id, close) {
 swipeAway('shop', closeShop);
 const recipes = setupRecipes({ $, el, icon, plural, commit, toast, error, getState: () => state, getUser: () => user, slide, swipeAway, plan: r => week.planRecipe(r) });
 const week = setupWeek({ $, el, icon, plural, commit, toast, getState: () => state, getUser: () => user, openRecipe: id => recipes.show(id), openTab, noStore: NO_STORE });
+const importer = setupImport({ $, el, plural, commit, toast, error, getState: () => state, getUser: () => user, openTab });
 for (const id of ['recipes-retry', 'week-retry']) $(id).onclick = () => location.reload();
 
 // Keep the add box above the iPhone keyboard, which covers the page without resizing it.
@@ -242,7 +244,7 @@ $('toast-undo').onclick = () => { const back = undo; $('toast').hidden = true; u
 
 /* ---------- settings ---------- */
 function renderSettings() {
-  const stores = Core.liveStores(state.stores);
+  const stores = Core.liveStores(state.stores); importer.render();
   if (!$('store-list').contains(document.activeElement) || document.activeElement.tagName !== 'INPUT')
     $('store-list').replaceChildren(...stores.map((s, n) => el('div', { className: 'store' },
       el('input', { value: s.name, 'aria-label': 'Store name', id: 'store-' + s.id, onchange: e => {
@@ -255,7 +257,7 @@ function renderSettings() {
   $('backup-age').textContent = last ? `Last export: ${days < 1 ? 'today' : plural(days, 'day') + ' ago'}. Keep the file somewhere safe.` : 'Never exported. Firebase keeps your lists, but this file is your only backup.';
   $('who').textContent = user.email || ''; $('version').textContent = `Version ${VERSION}, data version ${Core.SCHEMA_VERSION}`;
 }
-$('open-settings').onclick = () => { error('store-error'); error('signout-error'); renderSettings(); $('settings').showModal(); };
+$('open-settings').onclick = () => { error('store-error'); error('signout-error'); error('import-error'); renderSettings(); $('settings').showModal(); };
 $('settings-close').onclick = () => $('settings').close();
 $('store-add').onsubmit = e => {
   e.preventDefault(); const r = Core.addStore(state, $('store-name').value);

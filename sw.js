@@ -1,5 +1,5 @@
-const VERSION = '0.3.0', CACHE = 'meal-planner-' + VERSION;
-const SHELL = ['./', 'index.html', 'app.css', 'core.js', 'reader.js', 'app.js', 'recipes.js', 'plan.js', 'week.js', 'data.js', 'config.js', 'manifest.webmanifest',
+const VERSION = '0.4.0', CACHE = 'meal-planner-' + VERSION;
+const SHELL = ['./', 'index.html', 'app.css', 'core.js', 'reader.js', 'app.js', 'recipes.js', 'plan.js', 'week.js', 'import.js', 'importer.js', 'data.js', 'config.js', 'manifest.webmanifest',
   'fonts/jost-latin-wght-normal.woff2', 'fonts/jost-latin-ext-wght-normal.woff2',
   'vendor/firebase-app.js', 'vendor/firebase-auth.js', 'vendor/firebase-firestore.js', 'vendor/parse-ingredient.js', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))));

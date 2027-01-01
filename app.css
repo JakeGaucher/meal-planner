@@ -89,6 +89,8 @@ fieldset{border:0;margin:14px 0 0;padding:0}legend{margin:0 0 2px}
 #paste-preview input{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--ink)}
 #paste-preview .row span{flex:1;overflow-wrap:anywhere}#paste-preview small{color:var(--dim);font-size:16px}
 #paste-preview h3{margin:16px 0 2px}#paste-preview .skip{color:var(--dim);font-size:16px;padding:8px 0}
+.import-recipe{padding-bottom:4px;border-bottom:1px solid var(--hair)}.import-recipe .row{gap:12px;align-items:flex-start;padding:10px 0 6px;margin:0;border:0;color:var(--ink);font-size:18px}.import-recipe .row input{width:22px;min-height:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--ink)}.import-recipe .row span{flex:1;overflow-wrap:anywhere}.import-recipe small,.import-name small{display:block;font-size:16px;color:var(--dim)}.import-recipe .ing{grid-template-columns:58px 92px minmax(0,1fr);border:0}
+.import-name{display:flex;flex-wrap:wrap;gap:4px 8px;padding:8px 0;border-bottom:1px solid var(--hair)}.import-name input{flex:1 1 150px}.import-name button{font-size:16px}.import-name small{flex-basis:100%}
 .store{display:flex;gap:6px;padding:4px 0}.store input{flex:1}.store button{flex:none;font-size:16px;padding-inline:10px}
 #store-add{display:flex;gap:8px;margin-top:8px}#store-add button{flex:none}
 .banner{position:fixed;z-index:6;top:0;left:0;right:0;display:flex;align-items:center;gap:12px;background:var(--mark);padding:calc(env(safe-area-inset-top) + 8px) 20px 8px}.banner span{flex:1}
