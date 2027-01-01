@@ -117,6 +117,15 @@
   </form>
 </dialog>
 
+<dialog id="import" aria-labelledby="import-title">
+  <form id="import-form" autocomplete="off">
+    <div class="title"><h2 id="import-title" tabindex="-1">Load recipes</h2><button type="button" class="plain" id="import-cancel">Cancel</button><button class="primary" id="import-go"></button></div>
+    <p id="import-about" class="hint"></p>
+    <div id="import-names-box"><h3 id="import-names-title"></h3><p class="hint">If one is something you already buy under another name, change it here so it doesn’t end up on your list twice.</p><div id="import-names"></div></div>
+    <h3>Recipes</h3><div id="import-list"></div>
+  </form>
+</dialog>
+
 <dialog id="settings" aria-labelledby="settings-title">
   <div class="title"><h2 id="settings-title">Settings</h2><button id="settings-close" class="primary">Done</button></div>
   <h3>Stores</h3>
@@ -126,6 +135,12 @@
   <h3>Backup</h3>
   <p id="backup-age" class="hint"></p>
   <button id="export">Export everything</button>
+  <div id="import-box">
+    <h3>Load recipes</h3>
+    <p class="hint">Adds the recipes in a recipe file. You check them first, and ones you already have are skipped.</p>
+    <button id="open-import">Choose a recipe file</button><input type="file" id="import-file" accept=".json,application/json" aria-label="Recipe file" hidden>
+    <p id="import-error" class="error" role="alert" hidden></p>
+  </div>
   <h3>Account</h3>
   <p class="hint">Signed in as <span id="who"></span></p>
   <button id="signout">Sign out on this phone</button>
@@ -138,6 +153,7 @@
 <script src="vendor/parse-ingredient.js"></script>
 <script src="reader.js"></script>
 <script src="plan.js"></script>
+<script src="import.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
