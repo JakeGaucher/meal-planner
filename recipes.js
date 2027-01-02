@@ -44,6 +44,7 @@ export function setupRecipes({ $, el, icon, plural, commit, toast, error, getSta
     }
     if (r.steps.length) kids.push(el('h2', {}, 'Steps'), el('ol', {}, ...r.steps.map(s => el('li', {}, el('span', {}, s)))));
     if (!r.ingredients.length && !r.steps.length) kids.push(el('p', { className: 'empty' }, 'Just a name so far. Tap Edit to add more.'));
+    const link = Core.webLink(r.source); if (link) kids.push(el('a', { className: 'source', href: link, target: '_blank', rel: 'noopener noreferrer' }, Reader.instagramLink(link) ? 'Open the Instagram post' : 'Open where it’s from'));
     $('recipe-body').replaceChildren(...kids);
   }
   function remember() { try { open ? localStorage.setItem('recipe', JSON.stringify({ id: open, at: Date.now() })) : localStorage.removeItem('recipe'); } catch {} }
@@ -63,25 +64,25 @@ export function setupRecipes({ $, el, icon, plural, commit, toast, error, getSta
   // In a saved recipe a new name is usually a swap. It is a correction only if the old name was one the app had not known.
   const swapped = i => i.saved && !i.heard && Core.keyOf(i.name) !== Core.keyOf(i.guess);
   function fromRecipe(r, varying) {
-    return { id: r.id, of: r.of || null, title: r.title, version: r.version || '', serves: r.serves || '', tags: r.tags.join(', '), steps: r.steps.join('\n'), left: [],
+    return { id: r.id, of: r.of || null, title: r.title, version: r.version || '', source: r.source || '', serves: r.serves || '', tags: r.tags.join(', '), steps: r.steps.join('\n'), left: [],
       rows: r.ingredients.map(i => { const again = i.said ? Reader.readIngredient(i.said) : {}; const unknown = !varying && again.heard === Core.keyOf(i.name) && !Reader.inStarter(i.name); return { ...i, sure: true, saved: true, guess: i.name, heard: unknown ? again.heard : '' }; }) };
   }
-  const blank = title => ({ id: null, of: null, isNew: true, title, version: '', serves: '', tags: '', steps: '', left: [], rows: [], pasted: '' });
+  const blank = title => ({ id: null, of: null, isNew: true, title, version: '', source: '', serves: '', tags: '', steps: '', left: [], rows: [], pasted: '' });
 
   function edit(what) {
     ed = what; const varying = !!ed.of;
     $('recipe-form-title').textContent = ed.isNew ? 'New recipe' : varying && !ed.id ? 'Save a variation' : 'Edit recipe';
     $('r-paste-box').hidden = !ed.isNew; $('r-text').value = ed.pasted || ''; $('r-title-box').hidden = varying; $('r-version-box').hidden = !varying;
-    $('r-title').value = ed.title; $('r-version').value = ed.version; $('r-steps').value = ed.steps; $('r-serves').value = ed.serves; $('r-tags').value = ed.tags;
+    $('r-title').value = ed.title; $('r-version').value = ed.version; $('r-steps').value = ed.steps; $('r-serves').value = ed.serves; $('r-tags').value = ed.tags; $('r-source').value = ed.source || '';
     $('r-remove').hidden = !ed.id; error('r-error'); $('r-read').textContent = '';
-    drawRows(); drawLeft(); $('recipe-form').showModal(); $('recipe-form').scrollTop = 0; $('recipe-form-title').focus();
+    drawRows(); drawLeft(); drawPost(ed.isNew && !ed.rows.length && Reader.instagramLink(ed.source)); $('recipe-form').showModal(); $('recipe-form').scrollTop = 0; $('recipe-form-title').focus();
   }
-  function collect() { Object.assign(ed, { title: $('r-title').value, version: $('r-version').value, steps: $('r-steps').value, serves: $('r-serves').value, tags: $('r-tags').value, pasted: $('r-text').value }); return ed; }
+  function collect() { Object.assign(ed, { title: $('r-title').value, version: $('r-version').value, steps: $('r-steps').value, serves: $('r-serves').value, tags: $('r-tags').value, source: $('r-source').value, pasted: $('r-text').value }); return ed; }
   // iOS can close the app while you copy a recipe from another one, so a new recipe is kept on this phone until saved.
   function keep() { if (!ed || !$('recipe-form').open) return; collect(); try { localStorage.setItem(DRAFT, JSON.stringify(ed)); } catch {} }
   const forget = () => { try { localStorage.removeItem(DRAFT); } catch {} };
   $('recipe-form').addEventListener('input', keep); $('recipe-form').addEventListener('change', keep);
-  const isEmpty = () => { collect(); return ed.isNew && !ed.title.trim() && !ed.rows.length && !ed.steps.trim() && !ed.pasted.trim(); };
+  const isEmpty = () => { collect(); return ed.isNew && !ed.title.trim() && !ed.rows.length && !ed.steps.trim() && !ed.pasted.trim() && !ed.source.trim(); };
 
   function drawRows(focus) {
     let group = '';
@@ -111,15 +112,38 @@ export function setupRecipes({ $, el, icon, plural, commit, toast, error, getSta
     const move = (n, to) => { const [line] = ed.left.splice(n, 1); if (to === 'row') { ed.rows.push(fromReader(Reader.readIngredient(line, table()))); drawRows(); } else $('r-steps').value = [$('r-steps').value.trim(), line].filter(Boolean).join('\n'); drawLeft(); keep(); };
     $('r-left-lines').replaceChildren(...ed.left.map((line, n) => el('div', { className: 'left' }, el('span', {}, line), el('button', { type: 'button', onclick: () => move(n, 'row') }, 'Ingredient'), el('button', { type: 'button', onclick: () => move(n, 'step') }, 'Step'))));
   }
+  /* Instagram doesn't let another website read a post, so the post is shown in Instagram's own frame and the person copies the description out of it. */
+  let shown = '';
+  function drawPost(post) {
+    $('r-insta').hidden = !post; if (!post) { shown = ''; return $('r-insta-post').replaceChildren(); }
+    if (shown === post.url) return; shown = post.url;
+    $('r-insta-how').textContent = post.id ? 'Scroll down in the post to its description. Hold your finger on the text, select it all and tap Copy. Then tap the button below.' : 'This kind of link doesn’t say which post it is, so the post can’t be shown here. Copy the description another way, then tap the button below.';
+    $('r-insta-post').replaceChildren(...(post.id ? [el('iframe', { src: `${post.url}embed/captioned/`, title: 'The Instagram post', referrerPolicy: 'strict-origin-when-cross-origin' })] : []));
+  }
+  $('r-insta-paste').onclick = async () => {
+    let text = ''; try { text = await navigator.clipboard.readText(); } catch {}
+    const post = Reader.instagramLink(text);
+    if (!text.trim() || (post && !post.rest)) { $('r-text').focus(); $('r-read').textContent = text.trim() ? 'That’s the link again. Copy the description first.' : 'Nothing came through. Hold your finger in the box above and tap Paste.'; return; }
+    $('r-text').value = text; readPaste();
+  };
+
+  $('recipe-form').addEventListener('close', () => drawPost(null)); // stops a playing video
+
   function readPaste() {
-    const text = $('r-text').value.trim(); error('r-error'); if (!text) return;
-    if (/^https?:\/\/\S+$/i.test(text)) return void ($('r-read').textContent = 'That’s only a link, and the app can’t open other websites. Copy the recipe’s text from the page and paste that.');
-    const r = Reader.readRecipe(text, getState().ingredients);
+    let text = $('r-text').value.trim(); error('r-error'); if (!text) return;
+    const post = Reader.instagramLink(text);
+    if (post) { $('r-source').value = post.url; text = $('r-text').value = post.rest; }
+    const insta = post || Reader.instagramLink($('r-source').value);
+    const same = post && (getState().recipes || []).find(r => (Reader.instagramLink(r.source) || {}).url === post.url), had = same ? `You already saved this post as ${same.title}. ` : '';
+    if (!text) { drawPost(post); $('r-read').textContent = had; $('r-insta').scrollIntoView({ block: 'start' }); return keep(); }
+    if (/^https?:\/\/\S+$/i.test(text)) { $('r-source').value = text; $('r-text').value = ''; $('r-read').textContent = 'The link is kept with the recipe, but the app can’t read other websites. Copy the recipe’s text from the page and paste that too.'; return keep(); }
+    const r = (insta ? Reader.readCaption : Reader.readRecipe)(text, getState().ingredients);
     ed.rows = r.ingredients.map(fromReader); ed.left = r.left;
-    if (r.title && !$('r-title').value.trim()) $('r-title').value = r.title;
+    // A name you typed stays. One taken from an earlier paste gives way to the new one.
+    const named = $('r-title').value.trim(); if (r.title && (!named || named === ed.readTitle)) { $('r-title').value = r.title; ed.readTitle = r.title; }
     if (r.serves) $('r-serves').value = r.serves; $('r-steps').value = r.steps.join('\n');
-    const check = ed.rows.filter(i => !i.sure).length;
-    $('r-read').textContent = `Found ${plural(ed.rows.length, 'ingredient')} and ${plural(r.steps.length, 'step')}.${check ? ` ${check} marked to check.` : ''}`;
+    const check = ed.rows.filter(i => !i.sure).length; if (ed.rows.length || r.steps.length) drawPost(null);
+    $('r-read').textContent = !ed.rows.length && !r.steps.length ? had + 'No recipe found in that text. Many posts keep it in the comments or on the poster’s website. If you can copy it there, paste it here.' : `${had}Found ${plural(ed.rows.length, 'ingredient')} and ${plural(r.steps.length, 'step')}.${check ? ` ${check} marked to check.` : ''}`;
     drawRows(); drawLeft(); keep();
   }
   $('r-text').addEventListener('paste', () => setTimeout(readPaste)); $('r-go').onclick = readPaste;

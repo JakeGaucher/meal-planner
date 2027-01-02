@@ -290,12 +290,15 @@
       .filter(x => x.match).sort((a, b) => a.recipe.title.localeCompare(b.recipe.title));
   }
 
-  /** Ops to add or change a recipe, and to remember its ingredient names. f = {title, version, of, serves, tags, ingredients, steps}.
+  /** A web address that is safe to open, or null. */
+  function webLink(text) { const t = clean(text); return /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(t) ? t : null; }
+
+  /** Ops to add or change a recipe, and to remember its ingredient names. f = {title, version, of, source, serves, tags, ingredients, steps}.
       isCommon(name) says whether the app knows a name already, so only new ones are stored. */
   function saveRecipe(state, id, f, { now, by = '', isCommon = () => false }) {
     const title = clean(f.title); if (!title) return { ops: [], error: 'empty' };
     const old = byId(state.recipes, id), rows = f.ingredients.filter(i => clean(i.name));
-    const data = { title, version: clean(f.version), of: f.of || null, serves: f.serves > 0 ? Math.min(999, Math.round(f.serves)) : null,
+    const data = { title, version: clean(f.version), of: f.of || null, source: webLink(f.source), serves: f.serves > 0 ? Math.min(999, Math.round(f.serves)) : null,
       tags: uniq(f.tags.map(t => clean(t).toLowerCase()).filter(Boolean)), steps: f.steps.map(clean).filter(Boolean),
       ingredients: rows.map(i => ({ amount: clean(i.amount), unit: i.unit || '', name: capital(clean(i.name)), said: clean(i.said), group: i.group || '' })) };
     const ops = [];
@@ -340,5 +343,5 @@
   }
 
   return { SCHEMA_VERSION, SECTIONS, BOUGHT_VISIBLE_MS, clean, capital, keyOf, parseLine, parsePaste, storeHeading, guessSection, categoriser, sectionOf, addItem, addMany, applyOps,
-    setBought, editItem, view, suggest, seedOps, addStore, renameStore, moveStore, archiveStore, liveStores, family, findRecipes, saveRecipe, removeRecipe, exportData };
+    setBought, editItem, view, suggest, seedOps, addStore, renameStore, moveStore, archiveStore, liveStores, family, findRecipes, webLink, saveRecipe, removeRecipe, exportData };
 });

@@ -140,6 +140,11 @@ t('a recipe is saved tidily, and a name alone is enough', () => {
   const s = withRecipe(book(), 'a'); eq(s.recipes[0].tags, ['quick']); eq(s.recipes[0].steps, ['Boil.']); eq(s.recipes[0].ingredients[0].name, 'Broth'); eq(s.ingredients.length, 0);
   eq(C.saveRecipe(s, 'b', recipe({ title: ' ' }), opts).error, 'empty'); eq(withRecipe(s, 'b', { title: 'Later', ingredients: [], steps: [], tags: [], serves: null }).recipes.length, 2);
 });
+t('the link a recipe came from is kept, and only if it is a web address', () => {
+  const s = withRecipe(book(), 'a', { source: ' https://www.instagram.com/p/DAbc12x/ ' }); eq(s.recipes[0].source, 'https://www.instagram.com/p/DAbc12x/'); eq(withRecipe(book(), 'a').recipes[0].source, null);
+  for (const bad of ['javascript:alert(1)', 'https://', 'soup', null, undefined, 'https://a.b c']) eq(C.webLink(bad), null);
+  const old = book(); delete withRecipe(old, 'a').recipes[0].source; const { source, ...before } = withRecipe(old, 'a').recipes[0]; eq(C.saveRecipe({ ...old, recipes: [before] }, 'a', recipe(), opts).ops, []);
+});
 t('saving a recipe again sends only what changed', () => { const s = withRecipe(book(), 'a'); eq(C.saveRecipe(s, 'a', recipe(), opts).ops, []); eq(C.saveRecipe(s, 'a', recipe({ serves: 2 }), { ...opts, now: NOW + 5 }).ops, [{ op: 'update', path: 'recipes/a', data: { serves: 2, updatedAt: NOW + 5 } }]); });
 t('a new ingredient name is added to the list of known ones, once', () => { let s = withRecipe(book(), 'a', { ingredients: [{ name: 'zorp leaves' }, { name: 'Zorp leaves' }] }); eq(s.ingredients.map(i => [i.name, i.aliases]), [['Zorp leaves', []]]); eq(C.saveRecipe(s, 'b', recipe({ ingredients: [{ name: 'Zorp leaves' }] }), opts).ops.length, 1); });
 t('a corrected name is remembered for next time', () => {

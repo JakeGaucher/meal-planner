@@ -1,7 +1,7 @@
 import * as Data from './data.js';
 import { setupRecipes } from './recipes.js';
 import { setupWeek } from './week.js';
-const Core = window.Core, Plan = window.Plan, VERSION = '0.3.0';
+const Core = window.Core, Plan = window.Plan, VERSION = '0.5.0';
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const e = document.createElement(tag);
