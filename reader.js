@@ -204,5 +204,92 @@ Peanuts;Almonds;Cashews;Walnuts;Pecans;Pistachios;Pine nuts;Sesame seeds;Sunflow
     return out;
   }
 
-  return { UNITS, ALL_UNITS, STARTER_NAMES: [...new Set(starter.values())].sort(), readRecipe, readIngredient, findName, nameTable, inStarter: name => starter.has(Core.keyOf(name)), readNumber, writeNumber, amountText, pluralUnit };
+  /* ---------- an Instagram description ---------- */
+  const START_LINE = /^(ingredients?|what you(?:'|’)?ll need|you(?:'|’)ll need|what you need)\b(?:\s+list\b)?/i, STEPS_LINE = /^(directions?|method|instructions?|steps|preparation|procedure|how to make(?: it)?|how to)(?=\s*(?:[:\-–—(]|$))/i;
+  // Buttons and counts that come along when a whole post is copied, and lines that ask for a follow.
+  const AROUND = /^(?:view (?:all )?[\d,.]+[km]? comments?|view (?:more on instagram|profile|post)|add a comment.*|liked by .*|[\d,.]+[km]? (?:likes?|views?|comments?|followers?|posts?)|follow(?:ing)?|(?:…|\.\.\.)?\s?more|original audio|instagram|share|send|save|reply|\d+ ?(?:[smhdw]|min|days?|weeks?|hours?)(?: ago)?)$/i;
+  const ASKS = /^(?:follow (?:me|us|@|for|my|along)|(?:don(?:'|’)?t forget to )?save (?:this|it|for later)\b.{0,40}$|(?:tag|send (?:this )?to) (?:a|your|someone)\b|comment\s+["“'‘A-Z]|share (?:this|with)|(?:new|full)? ?recipe (?:is )?(?:in|on|linked|at|link)\b.{0,50}$|new recipe\b.{0,10}$|music cred|(?:full recipe |recipe )?link in (?:my )?bio|dm me|(?:full )?recipe (?:below|👇)?$|credit|📸|by @)/iu;
+  const MACROS = /^(?:macros?|calories|kcal|protein|carbs?|fats?|fib(?:re|er)|nutrition|per serving|\d+\s*(?:k?cal(?:ories)?|g (?:of )?(?:protein|carbs?|fats?)))\b.*$/i;
+  const DOING = /^(?:add|arrange|bake|beat|blend|boil|bring|brown|chop|coat|combine|cook|cover|cut|drain|drizzle|fold|fry|garnish|grill|heat|in an? |knead|layer|let|marinate|melt|mix|place|pour|preheat|put|remove|roast|sauté|saute|sear|season|serve|set|shape|simmer|slice|spread|sprinkle|start|stir|toast|top|toss|transfer|whisk|first|once|while|then|meanwhile|finally|to make|using|with)\b/i;
+  const PICTURE = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}\u200D\uFE0F\u20E3])+/gu;
+
+  /** The first Instagram post link in a text -> {url, id, rest}. id is null for a "share" link, which doesn't say which post it is. */
+  function instagramLink(text) {
+    const m = /(?:https?:\/\/)?(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/(?:(share\/)(?:(?:p|reel|reels|tv)\/)?|(?:[\w.]+\/)?(p|reel|reels|tv)\/)([\w-]{5,})[^\s]*/i.exec(String(text || ''));
+    if (!m) return null;
+    const rest = (text.slice(0, m.index) + text.slice(m.index + m[0].length)).trim();
+    if (m[1]) return { url: m[0].replace(/^(?:https?:\/\/)?/i, 'https://').replace(/[?#].*$/, ''), id: null, rest };
+    return { url: `https://www.instagram.com/${m[2].toLowerCase().replace('reels', 'reel')}/${m[3]}/`, id: m[3], rest };
+  }
+
+  /** "2 eggs, salt, 1 onion, diced" -> three ingredients. A piece that only describes the one before stays with it. */
+  function splitList(text, table) {
+    const out = [];
+    for (const part of text.split(/[,;]\s+(?![^(]*\))/)) {
+      const p = part.replace(/^and\s+/i, '').replace(/\.$/, '').trim(); if (!p) continue;
+      if (!out.length || QUANTITY.test(p) || (!p.split(' ').every(isLoose) && findName(p, table).sure)) out.push(p); else out[out.length - 1] += ', ' + p;
+    }
+    return out;
+  }
+
+  /** Like readRecipe, for the way people write recipes under a post: emoji, hashtags, one long paragraph, "Soy sauce - 2 tbsp". */
+  function readCaption(text, ingredients = []) {
+    const table = nameTable(ingredients), left = [], body = []; let title = '';
+    const lines = String(text || '').replace(/[\u{1D400}-\u{1D7FF}]/gu, c => c.normalize('NFKC'))      // letters made to look bold
+      .replace(/(\d)\uFE0F?\u20E3\s*/gu, '\n$1. ').replace(/🔟\s*/gu, '\n10. ')
+      .replace(/[^\S\n]+(?=(?:ingredients|method|instructions|directions|steps)\s*:)/gi, '\n')
+      .split(/\r\n|[\r\n\u2028]/).flatMap(l => { const n = (l.match(/[•▪◦‣]/g) || []).length; return n > 1 ? l.split(/[•▪◦‣]/) : (l.match(/\s[-–]\s+(?=\d)/g) || []).length > 1 ? l.split(/\s[-–]\s+(?=\d)/) : [l]; });
+    // Copying a whole embedded post brings its header and buttons, which end at the number of likes. The poster's name comes next.
+    const end = lines.findLastIndex(l => /^\s*(?:view more on instagram|(?:like\s*)?(?:comment\s*)?share\s*save|[\d,.]+[km]? likes?|liked by .*)\s*$/i.test(l));
+    if (end >= 0 && lines.slice(0, end).every(l => l.length < 120)) { left.push(...lines.splice(0, end + 1).map(l => l.trim()).filter(Boolean)); while (lines.length && !lines[0].trim()) lines.shift(); if (/^\s*[\w.]+\s*$/.test(lines[0] || '')) left.push(lines.shift().trim()); }
+    const plain = l => l.replace(PICTURE, ' ').replace(/\s+/g, ' ').replace(/^[\s\-–—*•·◦‣~>|_.]+(?=\s|[\p{L}\d½¼¾⅓⅔⅛(]|$)/u, '').trim();
+    const headed = lines.some(l => START_LINE.test(plain(l))), stepped = lines.some(l => STEPS_LINE.test(plain(l)));
+    let part = headed ? 'before' : '', seen = false;
+    for (const raw of lines) {
+      let l = plain(raw);
+      const tags = /(?:^|\s)((?:[#@][\p{L}\p{N}_.]+[\s,]*)+)$/u.exec(l); if (tags && (tags[1].includes('#') || tags.index === 0)) { left.push(tags[1].trim()); l = l.slice(0, tags.index).trim(); }
+      if (!/[\p{L}\p{N}]/u.test(l)) continue;
+      if (AROUND.test(l) || ASKS.test(l) || MACROS.test(l) || (!seen && !title && !/\s/.test(l) && /[._\d]/.test(l))) { left.push(l); continue; }
+      let h = START_LINE.exec(l);
+      if (h && !(l.length > 60 && !/^\s*[:\-–—(]/.test(l.slice(h[0].length)))) {
+        part = 'in'; seen = true; body.push('Ingredients');
+        const rest = l.slice(h[0].length).replace(/^[\s:\-–—]+/, ''), about = /^\(([^)]*)\)\s*[:\-–—]?\s*/.exec(rest), list = about ? rest.slice(about[0].length) : rest;
+        if (about) (SERVES.test(about[1]) ? body : left).push(about[1]);
+        if (!list) continue;
+        if (SERVES.test(list) && list.length < 30) body.push(list); else if (/^for\b/i.test(list) && list.length < 40) { const n = /^for (\d+)(?: people| servings?)?:?$/i.exec(list); body.push(n ? 'Serves ' + n[1] : list.replace(/:?$/, ':')); if (n) left.push(list); } else body.push(...splitList(list, table));
+        continue;
+      }
+      h = STEPS_LINE.exec(l);
+      if (h) {
+        if (part === 'before') { left.push(l); continue; }
+        part = 'steps'; body.push('Instructions'); const rest = l.slice(h[0].length).replace(/^[\s:\-–—]+/, '');
+        if (rest) body.push(...rest.split(/\s+(?=\d{1,2}[.)]\s+\p{L})/u)); continue;
+      }
+      if (part === 'before' || (!seen && !title && !QUANTITY.test(l))) {
+        const s = SERVES.exec(l); if (s && l.length < 60) { body.push(l); continue; }
+        if (title) { (part === 'before' ? left : body).push(l); continue; }
+        // The name is usually what comes before the first emoji or the end of the first sentence.
+        const cut = raw.split(PICTURE).map(plain).filter(p => /\p{L}/u.test(p)), first = cut[0] && l.startsWith(cut[0]) ? cut[0] : l, end = /^(.{3,70}?)(?:[.!?|:]+(?=\s|$)|\s[-–—]\s)/.exec(first);
+        const name = (end ? end[1] : first).trim(); if (name.length > 70) { left.push(l); continue; }
+        title = name; const rest = l.slice(name.length).replace(/^[\s.!?|:\-–—]+/, ''); if (rest) left.push(rest); continue;
+      }
+      if (part === 'in' || !part) {
+        const aside = /^\(([\p{L} ]{3,30})\)$/u.exec(l); if (aside && seen) { body.push(aside[1] + ':'); continue; }   // "(for the breading)" on its own line is a group
+        // "Soy sauce - 2 tbsp"
+        const back = /^(\p{L}[\p{L} '’\-]{1,40}?)\s*(?:\s[-–—]|[:–—]|\.{2,})\s*([\d½¼¾⅓⅔⅛][^.]{0,24})$/u.exec(l);
+        if (back && !SERVES.test(l) && !/\b(?:min|mins|minutes?|hours?|hrs?|k?cal)\b|°/i.test(l)) l = `${back[2]} ${back[1]}`;
+        else if (!stepped && body.length && !QUANTITY.test(l) && l.split(' ').length > 2 && !/:$/.test(l) && DOING.test(l) && (seen || body.some(b => QUANTITY.test(b)))) { part = 'steps'; body.push('Instructions'); }
+      }
+      if (part !== 'steps') {
+        l = l.replace(/^(\d+(?:\.\d+)?\s?(?:g|kg|ml|oz|lbs?))\s?\/\s?(\d+(?:\.\d+)?\s?(?:g|kg|ml|oz|lbs?|cups?))\b/i, '$1 ($2)');   // "200g/7oz"
+        const both = /^((?:\S+ )?salt)\s*(?:&|and|\+)\s*((?:\S+ ){0,2}pepper)\b(.*)$/i.exec(l); if (both) { body.push(both[1]); l = both[2] + both[3]; }
+      }
+      body.push(l);
+    }
+    const r = readRecipe(body.join('\n'), ingredients);
+    const added = l => l === 'Ingredients' || l === 'Instructions';
+    return { ...r, title: caps(title) ? Core.capital(title.toLowerCase()) : title || r.title, left: [...left, ...(title && r.title ? [r.title] : []), ...r.left.filter(l => !added(l))] };
+  }
+
+  return { UNITS, ALL_UNITS, STARTER_NAMES: [...new Set(starter.values())].sort(), readRecipe, readCaption, instagramLink, readIngredient, findName, nameTable, inStarter: name => starter.has(Core.keyOf(name)), readNumber, writeNumber, amountText, pluralUnit };
 });

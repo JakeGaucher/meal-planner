@@ -97,4 +97,103 @@ whatever greens are around`, r => { eq(r.title, 'Lazy zorp rice'); eq(r.ingredie
 recipe('a list with no other text', '2 cups rice\nkosher salt\n1 lime', r => { eq(r.title, ''); eq(r.ingredients.map(i => i.name), ['Rice', 'Kosher salt', 'Limes']); });
 t('empty and odd text is harmless', () => { for (const x of ['', '\n\n', '🥚', '---', '1', '(', 'https://example.com/zorp', 'x'.repeat(5000), '((((((\n'.repeat(200)]) R.readRecipe(x); eq(R.readRecipe('').ingredients, []); });
 t('a long page is read quickly', () => { const s = Date.now(); R.readRecipe('Ingredients\n' + '1 cup finely chopped zorp leaves, or other greens, cut into 1-inch pieces\n'.repeat(400)); assert(Date.now() - s < 1500, `${Date.now() - s} ms`); });
+/* Instagram descriptions */
+const caption = (name, text, check) => t('caption: ' + name, () => { const r = R.readCaption(text); check(r, r.ingredients.map(row)); });
+caption('emoji, bold letters, hashtags and the buttons around it', `foodie.jane
+🍝 CREAMY TUSCAN ZORP PASTA 🍝 the best 20 minute dinner you will ever make!!
+
+Save this for later and follow @foodie.jane for more 💛
+
+𝗜𝗻𝗴𝗿𝗲𝗱𝗶𝗲𝗻𝘁𝘀 (serves 4):
+• 200g/7oz spaghetti
+• 2 tbsp olive oil
+• 3 cloves garlic, minced
+• 1/2 cup heavy cream
+• Salt & pepper to taste
+
+Method 👇
+1️⃣ Boil the pasta.
+2️⃣ Fry the garlic, then add the cream.
+.
+.
+#pasta #easydinner #recipe
+View all 1,204 comments
+Add a comment...`, (r, rows) => {
+  eq([r.title, r.serves], ['Creamy tuscan zorp pasta', 4]); eq(rows, [['200', 'g', 'Spaghetti'], ['2', 'tbsp', 'Olive oil'], ['3', 'clove', 'Garlic'], ['1/2', 'cup', 'Heavy cream'], ['', '', 'Salt'], ['', '', 'Black pepper']]);
+  eq(r.steps, ['Boil the pasta.', 'Fry the garlic, then add the cream.']); assert(r.left.some(l => l.includes('#pasta'))); });
+caption('amounts after the name, steps without a heading', `4 ingredient zorp noodles!! 😍🔥
+Ingredients:
+Soy sauce - 2 tbsp
+Peanut butter - 1/4 cup
+Udon noodles: 400g
+Chili crisp – 1 tbsp
+
+Cook the noodles until soft.
+Mix everything else in a bowl.
+Toss and serve 🍜
+Macros: 450 cal, 20g protein`, (r, rows) => {
+  eq(r.title, '4 ingredient zorp noodles'); eq(rows, [['2', 'tbsp', 'Soy sauce'], ['1/4', 'cup', 'Peanut butter'], ['400', 'g', 'Udon noodles'], ['1', 'tbsp', 'Chili crisp']]); eq(r.steps.length, 3); });
+caption('all in one paragraph', `Crispy Zorp Tacos. My kids love these! INGREDIENTS: 1 lb ground beef, 1 onion, diced, salt, 8 corn tortillas, 2 cups shredded cheddar cheese, and sour cream METHOD: 1. Brown the beef. 2. Fill the tortillas and fry until crisp. #tacos #dinner`, (r, rows) => {
+  eq(r.title, 'Crispy Zorp Tacos'); eq(rows, [['1', 'lb', 'Ground beef'], ['1', '', 'Onions'], ['', '', 'Salt'], ['8', '', 'Corn tortillas'], ['2', 'cup', 'Cheddar'], ['', '', 'Sour cream']]); eq(r.steps, ['Brown the beef.', 'Fill the tortillas and fry until crisp.']); });
+caption('groups and emoji as bullets', `One pot chicken & rice 🍗🍚
+What you’ll need:
+For the chicken:
+🍗 6 chicken thighs
+🧂 1 tsp salt
+🌶 2 tsp paprika
+For the rice:
+🍚 1 cup basmati rice
+🥣 2 cups chicken broth
+
+Season the chicken and sear it for 5 minutes per side.
+Add rice and broth, cover, and bake at 375F for 35 minutes.
+Comment “RICE” and I’ll send it to you!`, (r, rows) => {
+  eq(r.title, 'One pot chicken & rice'); eq(rows.length, 5); eq(r.ingredients[4].group, 'For the rice'); eq(r.steps.length, 2); });
+caption('no headings at all', `Zorp salad 🥗
+1 cucumber
+1 cup cherry tomatoes
+200g feta
+2 tbsp olive oil
+Chop everything up.
+Mix it all in a bowl and serve.`, (r, rows) => { eq(r.title, 'Zorp salad'); eq(rows.map(x => x[2]), ['Cucumbers', 'Cherry tomatoes', 'Feta', 'Olive oil']); eq(r.steps.length, 2); });
+caption('a whole embedded post, with its header and buttons', `somecook
+Springfield, Ohio
+View profile
+somecook
+831 posts · 410K followers
+View more on Instagram
+LikeCommentShareSave
+9,288 likes
+somecook
+
+Zorp toast 🍞 so good
+Ingredients
+2 eggs
+4 slices bread
+Steps
+Fry it all.
+.
+#toast
+View all 138 comments
+Add a comment...Instagram`, (r, rows) => { eq(r.title, 'Zorp toast'); eq(rows, [['2', '', 'Eggs'], ['4', 'slice', 'Bread']]); eq(r.steps, ['Fry it all.']); });
+caption('a group in brackets, and steps with bullets', `Zorp cakes
+Ingredients
+•1 lb ground beef
+•1/4 tsp salt
+
+(breading)
+•flour
+•eggs
+Instructions
+•Shape them.
+•Fry them.
+Full recipe in bio`, (r, rows) => { eq(rows.map(x => x[2]), ['Ground beef', 'Salt', 'Flour', 'Eggs']); eq(r.ingredients[2].group, 'breading'); eq(r.steps, ['Shape them.', 'Fry them.']); });
+caption('a teaser without a recipe', `Comment DINNER for the recipe! You guys are going to love this one.`, r => eq([r.ingredients, r.steps], [[], []]));
+t('caption: no words are lost', () => { for (const text of ['Zorp pie \u{1F967} so good\nIngredients: 2 eggs, salt\nMethod: Mix. Bake.\n#pie', 'Zorp\n1 egg\nFry it in the pan.\nFollow me for more']) nothingLost(text.replace(/Ingredients|Method/g, ''), R.readCaption(text)); });
+t('caption: odd text is harmless', () => { for (const x of ['', '\n', '\u{1F95A}', '#a #b', '(', 'x'.repeat(5000), '- '.repeat(3000), '#a '.repeat(700) + '!', 'Ingredients:', '1\uFE0F\u20E3']) { const s = Date.now(); R.readCaption(x); assert(Date.now() - s < 1000, x.slice(0, 9)); } });
+t('Instagram links', () => {
+  const at = u => (R.instagramLink(u) || {}).url;
+  eq(at('https://www.instagram.com/reel/DAbc_12-x/?igsh=zz=='), 'https://www.instagram.com/reel/DAbc_12-x/'); eq(at('instagram.com/some.cook/p/DAbc_12x/'), 'https://www.instagram.com/p/DAbc_12x/'); eq(at('https://instagram.com/reels/DAbc12x'), 'https://www.instagram.com/reel/DAbc12x/');
+  eq(R.instagramLink('https://www.instagram.com/share/reel/BAxyz123?x=1').id, null); eq(R.instagramLink('https://www.instagram.com/some.cook/'), null); eq(R.instagramLink('https://example.com/p/DAbc12x'), null); eq(R.instagramLink('Soup https://instagram.com/p/DAbc12x/ 1 egg').rest, 'Soup  1 egg');
+});
 console.log(`${n - bad} of ${n} passed`); process.exitCode = bad ? 1 : 0;

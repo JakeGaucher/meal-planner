@@ -94,12 +94,15 @@
     <p id="r-error" class="error" role="alert" hidden></p>
     <div id="r-title-box"><label for="r-title">Name. This is all you need.</label><input id="r-title"></div>
     <div id="r-version-box"><label for="r-version">What’s different? This becomes its name.</label><input id="r-version" placeholder="Such as “With pork”"></div>
-    <div id="r-paste-box"><label for="r-text">Paste a recipe (optional)</label><textarea id="r-text" rows="3" placeholder="From a website, a photo or your notes"></textarea><button type="button" id="r-go">Read it</button><p id="r-read" class="hint" role="status"></p></div>
+    <div id="r-paste-box"><label for="r-text">Paste a recipe or an Instagram link (optional)</label>
+      <div id="r-insta" hidden><p id="r-insta-how" class="hint"></p><div id="r-insta-post"></div><button type="button" id="r-insta-paste">Paste the description</button><p class="hint">Post not showing, or can’t copy it? Take a screenshot of the description in Instagram, open it in Photos, hold your finger on the text and copy it from there.</p></div>
+      <textarea id="r-text" rows="3" placeholder="From Instagram, a website, a photo or your notes"></textarea><button type="button" id="r-go">Read it</button><p id="r-read" class="hint" role="status"></p></div>
     <h3>Ingredients</h3><p class="hint">The name is what goes on the grocery list. Amount and unit are optional.</p>
     <div id="r-rows"></div><button type="button" class="plain" id="r-add">Add an ingredient</button><datalist id="r-names"></datalist>
     <label for="r-steps">Steps, one per line</label><textarea id="r-steps" rows="6"></textarea>
     <label for="r-serves">Serves</label><input id="r-serves" inputmode="numeric">
     <label for="r-tags">Tags, with commas between them</label><input id="r-tags" autocapitalize="none">
+    <label for="r-source">Link to where it’s from</label><input id="r-source" type="url" inputmode="url" autocapitalize="none">
     <details id="r-left" hidden><summary id="r-left-title"></summary><p class="hint">Check that nothing you need is here.</p><div id="r-left-lines"></div></details>
     <div class="actions"><button type="button" id="r-remove" class="danger">Remove this recipe</button></div>
   </form>
